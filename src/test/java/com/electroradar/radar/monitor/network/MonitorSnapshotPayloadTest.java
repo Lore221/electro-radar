@@ -24,16 +24,29 @@ import com.electroradar.radar.spatial.Silhouette;
 import com.electroradar.radar.visual.RadarVisualGeometry.Point;
 import com.electroradar.radar.visual.RadarVisualProfile;
 import com.electroradar.radar.monitor.MonitorVisualPhase;
+import com.electroradar.radar.simple.RadarRotation;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.neoforged.fml.loading.LoadingModList;
 
 class MonitorSnapshotPayloadTest {
     private static MonitorSnapshotData multipartSnapshot(UUID display, long tick) {
         var dimension = ResourceLocation.withDefaultNamespace("overworld");
         var world = ResourceKey.create(Registries.DIMENSION, dimension);
         var endpoint = new EndpointKey.Static(world, BlockPos.ZERO);
-        var targets = java.util.stream.IntStream.range(0, 194).mapToObj(i ->
+        var targets = IntStream.range(0, 194).mapToObj(i ->
                 new MonitorTargetData(new TargetRef(world, TargetRef.SourceKind.ENTITY, new UUID(0, i + 1)),
                         true, true, i, 64, -i, "minecraft:pig", -1, 0)).toList();
-        var profiles = java.util.stream.IntStream.range(0, 9).mapToObj(i ->
+        var profiles = IntStream.range(0, 9).mapToObj(i ->
                 RadarVisualProfile.rectangle(dimension, new BlockPos(i, 64, 0), i, 64, 0, 100, 100, 2)).toList();
         var phases = profiles.stream().map(p -> new MonitorVisualPhase(p.radarPosition(),
                 List.of(0), 1, 8, p.source())).toList();
@@ -44,7 +57,7 @@ class MonitorSnapshotPayloadTest {
     @Test void rotatingProfileRoundTripsItsManagerClockPhase() {
         var original = multipartSnapshot(new UUID(0, 1000), 1234);
         var profile = original.visualProfiles().getFirst().withRotation(
-                new com.electroradar.radar.simple.RadarRotation(1200, 350, 0.5, -0.5, 0.7, 0.7));
+                new RadarRotation(1200, 350, 0.5, -0.5, 0.7, 0.7));
         var snapshot = new MonitorSnapshotData(original.displayId(), original.rootPosition(), original.dimension(),
                 original.loadId(), 1, 1, 1234, true, false, null, List.of(), List.of(profile), List.of(), original.rootEndpoint());
         var packet = MonitorSnapshotPayload.split(snapshot, true).getFirst();
@@ -61,7 +74,7 @@ class MonitorSnapshotPayloadTest {
 
     @Test void multipartWireFormatRemainsCompatible() throws Exception {
         var snapshot = multipartSnapshot(new UUID(0, 1000), 7);
-        var digest = java.security.MessageDigest.getInstance("SHA-256");
+        var digest = MessageDigest.getInstance("SHA-256");
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         for (boolean geometry : new boolean[]{true, false}) {
             var parts = MonitorSnapshotPayload.split(snapshot, geometry);
@@ -80,7 +93,7 @@ class MonitorSnapshotPayloadTest {
         }
         // Captured from the v9 encoder before sharing packet bodies between displays.
         assertEquals("44ac1156e78130d47b326c92d5c8cf3bbf7eadb8bf3e9e0a56e9b5b636817ce0",
-                java.util.HexFormat.of().formatHex(digest.digest()));
+                HexFormat.of().formatHex(digest.digest()));
     }
 
     @Test void sharedPreparationReusesBodiesWithoutSharingDisplayHeaders() {
@@ -137,9 +150,9 @@ class MonitorSnapshotPayloadTest {
         var prepared = MonitorSnapshotPayload.prepare(snapshot.targets(), snapshot.visualProfiles(), snapshot.visualPhases());
         var packets = prepared.address(snapshot, true);
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
-        var start = new java.util.concurrent.CountDownLatch(1);
-        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(4)) {
-            var futures = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            var futures = new ArrayList<Future<?>>();
             for (int recipient = 0; recipient < 4; recipient++) {
                 futures.add(executor.submit(() -> {
                     start.await();
@@ -155,13 +168,13 @@ class MonitorSnapshotPayloadTest {
                 }));
             }
             start.countDown();
-            for (var future : futures) future.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            for (var future : futures) future.get(10, TimeUnit.SECONDS);
         }
     }
     @BeforeAll static void bootstrap() {
-        net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
     }
 
     @Test void ownStructureAndFrozenScanAnchorSurviveWireRoundTrip() {
@@ -186,5 +199,15 @@ class MonitorSnapshotPayloadTest {
         } finally {
             buffer.release();
         }
+    }
+
+    @Test void missingDimensionIsReportedByNameBeforeRootComparison() {
+        var dimension = ResourceLocation.withDefaultNamespace("overworld");
+        var world = ResourceKey.create(Registries.DIMENSION, dimension);
+        var endpoint = new EndpointKey.Static(world, BlockPos.ZERO);
+        var error = assertThrows(NullPointerException.class, () -> new MonitorSnapshotPayload(
+                new UUID(0, 1), BlockPos.ZERO, null, new UUID(0, 2), 0, 0, 0, false, false, null,
+                false, 0, 1, List.of(), List.of(), List.of(), endpoint));
+        assertEquals("dimension", error.getMessage());
     }
 }

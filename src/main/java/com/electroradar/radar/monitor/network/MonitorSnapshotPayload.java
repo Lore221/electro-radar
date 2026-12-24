@@ -31,6 +31,7 @@ import com.electroradar.radar.visual.RadarVisualAnimation;
 import com.electroradar.radar.visual.RadarVisualFadeStyle;
 import com.electroradar.radar.visual.RadarVisualGeometry;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import com.electroradar.radar.simple.RadarRotation;
 
 /**
  * Одна часть полного снимка монитора. Части одной серии имеют общий заголовок и применяются
@@ -66,13 +67,15 @@ public record MonitorSnapshotPayload(
             StreamCodec.of(MonitorSnapshotPayload::write, MonitorSnapshotPayload::read);
 
     public MonitorSnapshotPayload {
-        Objects.requireNonNull(rootEndpoint, "rootEndpoint");
-        if (!rootEndpoint.dimension().location().equals(dimension)) throw new IllegalArgumentException("Root dimension mismatch");
         Objects.requireNonNull(displayId, "displayId");
         rootPosition = Objects.requireNonNull(rootPosition, "rootPosition").immutable();
         Objects.requireNonNull(dimension, "dimension");
         Objects.requireNonNull(loadId, "loadId");
         Objects.requireNonNull(body, "body");
+        Objects.requireNonNull(rootEndpoint, "rootEndpoint");
+        if (!rootEndpoint.dimension().location().equals(dimension)) {
+            throw new IllegalArgumentException("Root dimension mismatch");
+        }
         if (sequence < 0 || geometryVersion < 0 || observedServerTick < 0
                 || partCount < 1 || partCount > MAX_PARTS || partIndex < 0 || partIndex >= partCount
                 || body.targets.size() > TARGETS_PER_PART || body.visualProfiles.size() > PROFILES_PER_PART
@@ -148,7 +151,9 @@ public record MonitorSnapshotPayload(
                     int weight = 256 + target.silhouette().fills().size() * 64
                             + target.silhouette().outline().size() * 32;
                     if (!batch.isEmpty() && (bytes + weight > 300_000 || batch.size() >= TARGETS_PER_PART)) {
-                        batches.add(List.copyOf(batch)); batch.clear(); bytes = 0;
+                        batches.add(List.copyOf(batch));
+                        batch.clear();
+                        bytes = 0;
                     }
                     batch.add(target); bytes += weight;
                 }
@@ -425,9 +430,9 @@ public record MonitorSnapshotPayload(
         var source = EndpointKeyCodec.read(buffer);
         RadarVisualAnimation animation = RadarVisualAnimation.fromWireId(buffer.readVarInt());
         var rotation = animation == RadarVisualAnimation.ROTATING_SWEEP
-                ? java.util.Optional.of(new com.electroradar.radar.simple.RadarRotation(buffer.readLong(), buffer.readDouble(),
+                ? Optional.of(new RadarRotation(buffer.readLong(), buffer.readDouble(),
                         buffer.readDouble(), buffer.readDouble(), buffer.readDouble(), buffer.readDouble()))
-                : java.util.Optional.<com.electroradar.radar.simple.RadarRotation>empty();
+                : Optional.<RadarRotation>empty();
         int orderVariant = buffer.readVarInt();
         RadarVisualFadeStyle inactiveSectorFadeStyle = RadarVisualFadeStyle.fromWireId(buffer.readVarInt());
         if (!RadarSectorOrder.validVariant(orderVariant)) {
