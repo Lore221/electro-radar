@@ -1,12 +1,14 @@
 package com.electroradar.radar.bearing;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import com.electroradar.radar.simple.RadarRotation;
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.contraption.ContraptionType;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -23,7 +25,7 @@ public final class AntennaContraption extends BearingContraption {
     private RadarRotation rotation = new RadarRotation(0, 0);
     // Cells already placed by a partial restoration are checkpointed with the entity.
     private boolean recoveryOnly;
-    private final java.util.Set<BlockPos> restored = new java.util.HashSet<>();
+    private final Set<BlockPos> restored = new HashSet<>();
     public AntennaContraption() { super(false, Direction.UP); }
     @Override public ContraptionType getType() { return RadarBearingContent.ANTENNA_CONTRAPTION.get(); }
     @Override public boolean assemble(Level level, BlockPos position) { return false; }

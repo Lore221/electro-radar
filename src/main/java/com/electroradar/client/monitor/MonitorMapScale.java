@@ -1,10 +1,12 @@
 package com.electroradar.client.monitor;
 
-import java.util.List;
-
+import com.electroradar.radar.monitor.MapFacing;
 import com.electroradar.radar.monitor.MonitorSnapshotData;
+import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.visual.RadarVisualGeometry;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.List;
+import net.minecraft.core.Direction;
 
 /** Общий автоматический масштаб GUI и экрана в мире; центр карты остаётся у монитора. */
 final class MonitorMapScale {
@@ -22,10 +24,10 @@ final class MonitorMapScale {
      * Для горизонтальных FACING поворот осей не меняет нужный размер квадратной карты.
      */
     static double diameter(MonitorSnapshotData snapshot, double centerX, double centerZ) {
-        return diameter(snapshot, centerX, centerZ, com.electroradar.radar.monitor.MapFacing.of(net.minecraft.core.Direction.NORTH));
+        return diameter(snapshot, centerX, centerZ, MapFacing.of(Direction.NORTH));
     }
     static double diameter(MonitorSnapshotData snapshot, double centerX, double centerZ,
-            com.electroradar.radar.monitor.MapFacing facing) {
+            MapFacing facing) {
         if (snapshot == null) return FALLBACK_DIAMETER_BLOCKS;
         // World-square radius is conservative at every continuous map angle.
         double angleMargin = Math.abs(facing.getStepX()) + Math.abs(facing.getStepZ());
@@ -44,7 +46,7 @@ final class MonitorMapScale {
             }
         }
         for (var target : snapshot.targets()) {
-            if (!target.hasPosition() || target.target().sourceKind() != com.electroradar.radar.network.TargetRef.SourceKind.MOVING_STRUCTURE) continue;
+            if (!target.hasPosition() || target.target().sourceKind() != TargetRef.SourceKind.MOVING_STRUCTURE) continue;
             for (var quad : target.silhouette().fills()) for (var point : List.of(quad.a(), quad.b(), quad.c(), quad.d()))
                 radius = Math.max(radius, extent(point, centerX, centerZ));
             radius = Math.max(radius, Math.max(Math.abs(target.x() - centerX), Math.abs(target.z() - centerZ)));

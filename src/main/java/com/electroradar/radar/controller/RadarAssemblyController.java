@@ -1,12 +1,15 @@
 package com.electroradar.radar.controller;
 
+import com.electroradar.config.RadarServerConfig;
+import com.electroradar.radar.RadarDiagnostics;
 import com.electroradar.radar.spatial.RadarSpatial;
-
-import java.util.UUID;
-
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
-
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -14,12 +17,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
-
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.PacketDistributor;
-
-import com.electroradar.config.RadarServerConfig;
-import com.electroradar.radar.RadarDiagnostics;
 
 /**
  * Владеет состоянием одной сборки Create и её коротким визуальным наклоном. В NBT остаются UUID,
@@ -45,11 +46,11 @@ final class RadarAssemblyController {
     private transient ControlledContraptionEntity entity;
     private transient RadarControllerBlockEntity ownerEntity;
     private transient ControlledContraptionEntity externalCandidate;
-    private transient java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> externalBlocks = java.util.Map.of();
+    private transient Map<BlockPos, BlockState> externalBlocks = Map.of();
     private transient boolean externalConfirmed;
     private transient long externalTick = Long.MIN_VALUE;
     private transient BlockPos externalOwnerPosition;
-    private transient java.util.UUID externalNonce;
+    private transient UUID externalNonce;
     private transient Direction lastFacing;
     private transient int missingEntityTicks;
     private transient boolean missingEntityLogged;
@@ -202,12 +203,17 @@ final class RadarAssemblyController {
         if (current == null) return externalRestored(owner, level);
         var aperture = (RadarPanelContraption) current.getContraption();
         if (!restorable(owner, level, aperture)) return false;
-        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> expected = new java.util.HashMap<>();
+        Map<BlockPos, BlockState> expected = new HashMap<>();
         for (var block : aperture.getBlocks().entrySet()) expected.put(owner.getBlockPos().above().offset(block.getKey()),
                 block.getValue().state());
-        externalCandidate = current; externalBlocks = java.util.Map.copyOf(expected); externalConfirmed = false;
-        externalTick = level.getGameTime(); externalOwnerPosition = owner.getBlockPos().immutable(); externalNonce = java.util.UUID.randomUUID();
-        current.setAngle(0); tiltActive = false;
+        externalCandidate = current;
+        externalBlocks = Map.copyOf(expected);
+        externalConfirmed = false;
+        externalTick = level.getGameTime();
+        externalOwnerPosition = owner.getBlockPos().immutable();
+        externalNonce = UUID.randomUUID();
+        current.setAngle(0);
+        tiltActive = false;
         owner.getPersistentData().putBoolean("electroradar_resume_assembly", true);
         return true;
     }
@@ -218,8 +224,12 @@ final class RadarAssemblyController {
         return externalConfirmed;
     }
     public void releaseExternalProof() {
-        externalCandidate = null; externalBlocks = java.util.Map.of(); externalConfirmed = false;
-        externalTick = Long.MIN_VALUE; externalOwnerPosition = null; externalNonce = null;
+        externalCandidate = null;
+        externalBlocks = Map.of();
+        externalConfirmed = false;
+        externalTick = Long.MIN_VALUE;
+        externalOwnerPosition = null;
+        externalNonce = null;
     }
     private boolean restorable(RadarControllerBlockEntity owner, ServerLevel level, RadarPanelContraption aperture) {
         for (BlockPos local : aperture.getBlocks().keySet()) {
@@ -230,7 +240,7 @@ final class RadarAssemblyController {
         }
         return true;
     }
-    private static net.minecraft.world.level.block.state.BlockState physicalState(net.minecraft.world.level.block.state.BlockState state) {
+    private static BlockState physicalState(BlockState state) {
         return state.hasProperty(RadarPanelBlock.PROFILE) ? state.setValue(RadarPanelBlock.PROFILE, RadarPanelBlock.PanelProfile.SURFACE) : state;
     }
     private boolean restoredBlocks(ServerLevel level) {
@@ -247,12 +257,12 @@ final class RadarAssemblyController {
     }
 
     /** Returns the restored panel positions; never adopts or disassembles another controller's entity. */
-    public java.util.List<BlockPos> detachForTransfer(RadarControllerBlockEntity owner, ServerLevel level) {
-        if (!hasActiveAssembly()) return java.util.List.of();
+    public List<BlockPos> detachForTransfer(RadarControllerBlockEntity owner, ServerLevel level) {
+        if (!hasActiveAssembly()) return List.of();
         if (!canTransfer(owner, level)) throw new IllegalStateException("Radar aperture is not loaded or does not belong to controller " + owner.getBlockPos());
         normalizeForTransfer(owner, level);
         ControlledContraptionEntity current = resolveEntity(owner, level);
-        java.util.List<BlockPos> panels = new java.util.ArrayList<>();
+        List<BlockPos> panels = new ArrayList<>();
         if (current == null) panels.addAll(externalBlocks.keySet());
         if (current != null && owns(current) && current.getContraption() instanceof RadarPanelContraption aperture) {
             for (BlockPos local : aperture.getBlocks().keySet()) panels.add(owner.getBlockPos().above().offset(local));
@@ -262,10 +272,10 @@ final class RadarAssemblyController {
             if (!confirmExternalDisassembly(owner, level)) throw new IllegalStateException("Radar aperture restoration failed: " + owner.getBlockPos());
         }
         clearRuntime(); owner.runtime().invalidateProfile(); owner.setChanged();
-        return java.util.List.copyOf(panels);
+        return List.copyOf(panels);
     }
 
-    public void toggleAssembly(RadarControllerBlockEntity owner, ServerLevel level, net.minecraft.world.entity.player.Player player) {
+    public void toggleAssembly(RadarControllerBlockEntity owner, ServerLevel level, Player player) {
         if (assembled || entityUuid != null) {
             ControlledContraptionEntity current = resolveEntity(owner, level);
             if (current == null) {
@@ -442,7 +452,7 @@ final class RadarAssemblyController {
                         + " reason=" + failure.name().toLowerCase());
     }
 
-    private static void tell(net.minecraft.world.entity.player.Player player,
+    private static void tell(Player player,
                              RadarAssemblyFinder.Failure failure, int countOrLimit) {
         if (player == null) return;
         if (failure == RadarAssemblyFinder.Failure.NONE) {
@@ -456,7 +466,7 @@ final class RadarAssemblyController {
         }
     }
 
-    private static void tellSuccess(net.minecraft.world.entity.player.Player player,
+    private static void tellSuccess(Player player,
                                     RadarApertureKind kind, int count) {
         if (player == null) return;
         String key = kind == RadarApertureKind.OVERVIEW

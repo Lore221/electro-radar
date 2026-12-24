@@ -1,5 +1,6 @@
 package com.electroradar.radar.network;
 
+import java.util.Locale;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +43,7 @@ public final class NetworkItemBinding {
     public static void write(ItemStack stack, NetworkId networkId, NetworkKind kind) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> {
             data.putUUID(NETWORK_ID_TAG, networkId.value());
-            data.putString("electroradar:network_kind", kind.name().toLowerCase(java.util.Locale.ROOT));
+            data.putString("electroradar:network_kind", kind.name().toLowerCase(Locale.ROOT));
         });
     }
 

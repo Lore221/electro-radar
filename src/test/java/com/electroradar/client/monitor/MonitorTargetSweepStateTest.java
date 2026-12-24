@@ -2,29 +2,33 @@ package com.electroradar.client.monitor;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import org.junit.jupiter.api.Test;
-
+import com.electroradar.radar.monitor.MapFacing;
 import com.electroradar.radar.monitor.MonitorSnapshotData;
 import com.electroradar.radar.monitor.MonitorTargetData;
 import com.electroradar.radar.network.EndpointKey;
 import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.simple.RadarRotation;
 import com.electroradar.radar.spatial.ScanAnchor;
 import com.electroradar.radar.spatial.Silhouette;
 import com.electroradar.radar.visual.RadarVisualFadeStyle;
 import com.electroradar.radar.visual.RadarVisualGeometry.Point;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.Test;
 
 class MonitorTargetSweepStateTest {
     private static final ResourceLocation DIMENSION = ResourceLocation.withDefaultNamespace("overworld");
-    private static final ResourceKey<net.minecraft.world.level.Level> WORLD = ResourceKey.create(Registries.DIMENSION, DIMENSION);
+    private static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, DIMENSION);
     private static final EndpointKey.Static ROOT = new EndpointKey.Static(WORLD, new BlockPos(0, 64, 0));
     private static final MonitorDisplayKey KEY = new MonitorDisplayKey(ROOT, new UUID(0, 1), new UUID(0, 2));
     private static final TargetRef TARGET = new TargetRef(WORLD, TargetRef.SourceKind.MOVING_STRUCTURE, new UUID(0, 3));
@@ -70,7 +74,7 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void tiltedRotorCrossingUsesLocalPhaseAndExplicitClockOffset() {
-        var phase = new com.electroradar.radar.simple.RadarRotation(1000, 0, 1, 0, 0, Math.sqrt(0.5));
+        var phase = new RadarRotation(1000, 0, 1, 0, 0, Math.sqrt(0.5));
         var radar = RADAR.withRotation(phase);
         var frames = List.of(new MonitorSectorAnimationState.ProfileFrame(radar, List.of(), Map.of(),
                 0, Double.POSITIVE_INFINITY, 900, 100));
@@ -85,7 +89,7 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void verticalRotorProjectionNeverSweepsThroughUnreachableContacts() {
-        var phase = new com.electroradar.radar.simple.RadarRotation(0, 0, 1, 0, 0, 0);
+        var phase = new RadarRotation(0, 0, 1, 0, 0, 0);
         var radar = RADAR.withRotation(phase);
         var frames = rotating(radar);
         var state = new MonitorTargetSweepState();
@@ -99,7 +103,7 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void rotatingBeamLatchesLatestPointAndFadesForSeventyTicks() {
-        var radar = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(0, 0));
+        var radar = RADAR.withRotation(new RadarRotation(0, 0));
         var state = new MonitorTargetSweepState();
         state.accept(snapshot(target(40, false, Optional.empty()), 1), 0);
         assertTrue(state.targets(KEY, rotating(radar), 0).isEmpty());
@@ -115,11 +119,11 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void rotatingProjectionEmitsOnlyOutlineAndNorthClockwiseRadius() {
-        var radar = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(1000, 0));
+        var radar = RADAR.withRotation(new RadarRotation(1000, 0));
         var frame = new MonitorSectorAnimationState.ProfileFrame(radar, List.of(), Map.of(), 0,
                 Double.POSITIVE_INFINITY, 900, 118.75);
         var projected = MonitorSectorProjection.project(radar, frame, DIMENSION, 0, 0,
-                com.electroradar.radar.monitor.MapFacing.of(net.minecraft.core.Direction.NORTH), 0, 0, 200);
+                MapFacing.of(Direction.NORTH), 0, 0, 200);
         assertTrue(projected.sectors().isEmpty());
         assertEquals(1, projected.separators().size());
         var radius = projected.separators().getFirst();
@@ -130,7 +134,7 @@ class MonitorTargetSweepStateTest {
 
     @Test void delayedSnapshotMapsManagerEpochToClientClockAndWrapsWithoutResetOnOpening() {
         MonitorSectorAnimationState.clear();
-        var radar = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(1000, 350));
+        var radar = RADAR.withRotation(new RadarRotation(1000, 350));
         var snapshot = new MonitorSnapshotData(KEY.displayId(), ROOT.position(), DIMENSION, KEY.loadId(),
                 1, 1, 1005, true, false, null, List.of(), List.of(radar), List.of(), ROOT);
         MonitorSectorAnimationState.accept(KEY, snapshot, 200);
@@ -142,22 +146,22 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void anotherIndependentRadarCanLatchButOwnMovingSourceCannot() {
-        var first = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(0, 0));
+        var first = RADAR.withRotation(new RadarRotation(0, 0));
         var own = first.withSource(new EndpointKey.Moving(WORLD, TARGET.id(), BlockPos.ZERO));
         var state = new MonitorTargetSweepState();
         state.accept(snapshot(target(40, false, Optional.empty()), 1), 0);
         state.targets(KEY, rotating(own), 0);
         assertTrue(state.targets(KEY, rotating(own), 20).isEmpty());
         var second = first.withSource(new EndpointKey.Static(WORLD, new BlockPos(2, 0, 0)))
-                .withRotation(new com.electroradar.radar.simple.RadarRotation(0, 90));
-        var both = new java.util.ArrayList<>(rotating(first));
+                .withRotation(new RadarRotation(0, 90));
+        var both = new ArrayList<>(rotating(first));
         both.addAll(rotating(second));
         assertEquals(40, state.targets(KEY, both, 75).getFirst().x());
         assertEquals(75, state.targets(KEY, both, 75).getFirst().rememberedFadeStartClientTick(), 1e-8);
     }
 
     @Test void rotatingCenterPointWaitsForItsNextPassAndHighPointsStayHidden() {
-        var radar = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(0, 0));
+        var radar = RADAR.withRotation(new RadarRotation(0, 0));
         var state = new MonitorTargetSweepState();
         state.accept(snapshot(target(0, false, Optional.empty()), 1), 0);
         assertEquals(0, state.targets(KEY, rotating(radar), 0).getFirst().rememberedFadeStartClientTick());
@@ -171,7 +175,7 @@ class MonitorTargetSweepStateTest {
     }
 
     @Test void rotatingCoarseContactUsesAcceptedAnchorAndFreezesActualCenter() {
-        var radar = RADAR.withRotation(new com.electroradar.radar.simple.RadarRotation(0, 0));
+        var radar = RADAR.withRotation(new RadarRotation(0, 0));
         var state = new MonitorTargetSweepState();
         var coarse = new MonitorTargetData(TARGET, true, true, 110, 100, 0, "", -1, 0, Silhouette.EMPTY,
                 false, Optional.of(new ScanAnchor(radar.source(), new Point(40, 0))));

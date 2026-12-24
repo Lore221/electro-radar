@@ -1,6 +1,8 @@
 package com.electroradar.radar.network;
 
+import com.electroradar.radar.RadarDiagnostics;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -9,7 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.UUID;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -24,8 +25,6 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import com.electroradar.radar.RadarDiagnostics;
-
 /**
  * Серверная выборка зарегистрированных участников и адресная отправка их позиций.
  * Здесь нет вычисления контуров: сервер только отбирает статические загруженные endpoint,
@@ -33,7 +32,7 @@ import com.electroradar.radar.RadarDiagnostics;
  */
 public final class NetworkOutlineServer {
     private static final Map<MinecraftServer, NetworkOutlineServer> SERVICES =
-            java.util.Collections.synchronizedMap(new IdentityHashMap<>());
+            Collections.synchronizedMap(new IdentityHashMap<>());
     private static final int REFRESH_PERIOD_TICKS = 10;
     private static final double PLAYER_RADIUS = 64.0D;
     /** Запас нужен корню монитора, когда край его активного прямоугольника ближе самого корня. */

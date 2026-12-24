@@ -1,11 +1,13 @@
 package com.electroradar.cannon.diagnostics;
 
+import com.electroradar.cannon.ballistics.TrajectoryTrace;
+import com.electroradar.cannon.ballistics.Vector3;
+import com.electroradar.radar.network.TargetRef;
+import com.mojang.logging.LogUtils;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
-
-import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -14,10 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import org.slf4j.Logger;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
-import com.electroradar.cannon.ballistics.Vector3;
-import com.electroradar.cannon.ballistics.TrajectoryTrace;
-import com.electroradar.radar.network.TargetRef;
 
 /** Отдельный opt-in журнал для сопоставления расчёта с реальным полётом CBC. */
 public final class CannonDiagnostics {
@@ -35,7 +35,7 @@ public final class CannonDiagnostics {
     }
 
     public void selection(ServerLevel level, BlockPos controller, TargetRef target) {
-        if (!ENABLED || selectionKnown && java.util.Objects.equals(selected, target)) return;
+        if (!ENABLED || selectionKnown && Objects.equals(selected, target)) return;
         selected = target;
         selectionKnown = true;
         loggedStatus = null;

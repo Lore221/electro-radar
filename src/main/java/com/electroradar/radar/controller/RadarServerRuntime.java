@@ -1,30 +1,29 @@
 package com.electroradar.radar.controller;
 
-import com.electroradar.radar.spatial.HorizontalCourse;
-import com.electroradar.radar.spatial.Placement;
-import com.electroradar.radar.spatial.RadarSpatial;
-import net.minecraft.world.phys.Vec3;
-
-import java.util.List;
-import java.util.Optional;
-
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
-
 import com.electroradar.config.RadarServerConfig;
 import com.electroradar.radar.RadarDiagnostics;
 import com.electroradar.radar.network.EndpointKey;
 import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkKind;
 import com.electroradar.radar.network.NetworkPolicy;
+import com.electroradar.radar.network.ObservationWindowSchedule;
 import com.electroradar.radar.network.RadarNetworkManager;
 import com.electroradar.radar.network.RadarObservationPlan;
 import com.electroradar.radar.network.RadarObservationSource;
 import com.electroradar.radar.network.RegistrationToken;
-import com.electroradar.radar.network.ObservationWindowSchedule;
+import com.electroradar.radar.spatial.HorizontalCourse;
+import com.electroradar.radar.spatial.Placement;
+import com.electroradar.radar.spatial.RadarSpatial;
 import com.electroradar.radar.visual.RadarSectorOrder;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 
 /** Контроллер хранит идентичность, а построение плана и обход вызывает общий Pre-координатор. */
 final class RadarServerRuntime implements RadarObservationSource {
@@ -97,7 +96,7 @@ final class RadarServerRuntime implements RadarObservationSource {
                     "reason=item_binding_before_first_server_tick");
         }
         RadarNetworkManager.forServer(level.getServer()).declareNetworkKind(networkId,
-                com.electroradar.radar.network.NetworkKind.RADAR);
+                NetworkKind.RADAR);
         return networkId;
     }
 
@@ -138,7 +137,7 @@ final class RadarServerRuntime implements RadarObservationSource {
     public void tick(RadarControllerBlockEntity owner, ServerLevel level) {
         this.owner = owner;
         EndpointKey next = endpoint(level, owner.getBlockPos());
-        if (token != null && !java.util.Objects.equals(endpoint, next)) unregister("placement_changed", owner);
+        if (token != null && !Objects.equals(endpoint, next)) unregister("placement_changed", owner);
         ensureNetworkId(owner, level);
         ensureSectorOrder(owner, level);
         register(level, owner.getBlockPos());
@@ -289,7 +288,7 @@ final class RadarServerRuntime implements RadarObservationSource {
         unregister("aperture_kind_changed", owner);
         this.owner = owner;
         EndpointKey next = endpoint(level, owner.getBlockPos());
-        if (token != null && !java.util.Objects.equals(endpoint, next)) unregister("placement_changed", owner);
+        if (token != null && !Objects.equals(endpoint, next)) unregister("placement_changed", owner);
         ensureNetworkId(owner, level);
         ensureSectorOrder(owner, level);
         register(level, owner.getBlockPos());

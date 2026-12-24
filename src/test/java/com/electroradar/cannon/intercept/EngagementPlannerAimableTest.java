@@ -3,15 +3,14 @@ package com.electroradar.cannon.intercept;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Optional;
-import java.util.OptionalInt;
-
-import org.junit.jupiter.api.Test;
-
 import com.electroradar.cannon.ballistics.AimConstraints;
 import com.electroradar.cannon.ballistics.FlightCoefficients;
 import com.electroradar.cannon.ballistics.ProjectileProfile;
 import com.electroradar.cannon.ballistics.Vector3;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Predicate;
+import org.junit.jupiter.api.Test;
 
 /** Установка на повёрнутой структуре получает только направления, доступные в её осях. */
 class EngagementPlannerAimableTest {
@@ -36,7 +35,7 @@ class EngagementPlannerAimableTest {
         steep.ifPresent(shot -> assertTrue(shot.solution().direction().y() > 0.5));
     }
 
-    private static EngagementPlanner.Interceptor interceptor(java.util.function.Predicate<Vector3> aimable) {
+    private static EngagementPlanner.Interceptor interceptor(Predicate<Vector3> aimable) {
         return new EngagementPlanner.Interceptor(FLAK, new AimConstraints(-90, 90, Optional.empty()), Vector3.ZERO,
                 64.0D, 1, 4, FragmentKillModel.cbcFlak(2.0D, 2.0D), aimable);
     }

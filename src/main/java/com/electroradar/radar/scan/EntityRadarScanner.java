@@ -1,20 +1,18 @@
 package com.electroradar.radar.scan;
 
+import com.electroradar.radar.network.RadarDetection;
+import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.spatial.RadarSpatial;
-
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
-import java.util.Collections;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.entity.PartEntity;
-
-import com.electroradar.radar.network.RadarDetection;
-import com.electroradar.radar.network.TargetRef;
 
 /**
  * Stateless-сервис одного полного прохода по загруженным сущностям мира.
@@ -84,7 +82,7 @@ public final class EntityRadarScanner {
 
         // Каждый элемент выборки — фрагмент hitbox: обычная сущность, родитель составной сущности
         // или одна из его частей. Фильтр смотрит на цель, которую фрагмент представляет.
-        List<Entity> candidates = new java.util.ArrayList<>(level.getEntities((Entity) null, area.queryBounds(), hitbox -> {
+        List<Entity> candidates = new ArrayList<>(level.getEntities((Entity) null, area.queryBounds(), hitbox -> {
             Entity target = rootTarget(hitbox);
             return target != null && target.isAlive() && eligibility.test(target);
         }));

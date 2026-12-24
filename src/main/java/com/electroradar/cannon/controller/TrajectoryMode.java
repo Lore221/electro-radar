@@ -1,12 +1,11 @@
 package com.electroradar.cannon.controller;
 
-import java.util.Objects;
-import java.util.function.Function;
-
+import com.electroradar.cannon.ballistics.ArcFamily;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.INamedIconOptions;
 import com.simibubi.create.foundation.gui.AllIcons;
-
-import com.electroradar.cannon.ballistics.ArcFamily;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Режим траектории на боковой панели контроллера. Значение хранится в самом контроллере и задаёт
@@ -43,6 +42,6 @@ public enum TrajectoryMode implements INamedIconOptions {
 
     @Override
     public String getTranslationKey() {
-        return "message.electroradar.target_controller.trajectory." + name().toLowerCase(java.util.Locale.ROOT);
+        return "message.electroradar.target_controller.trajectory." + name().toLowerCase(Locale.ROOT);
     }
 }

@@ -1,5 +1,16 @@
 package com.electroradar.radar.controller;
 
+import com.electroradar.ElectroRadar;
+import com.electroradar.cannon.controller.InterceptControllerContent;
+import com.electroradar.cannon.controller.TargetControllerContent;
+import com.electroradar.radar.alarm.ShellAlarmContent;
+import com.electroradar.radar.bearing.RadarBearingContent;
+import com.electroradar.radar.linker.LinkerContent;
+import com.electroradar.radar.monitor.RadarDisplayContent;
+import com.electroradar.radar.network.NetworkBoundBlockItem;
+import com.simibubi.create.api.contraption.BlockMovementChecks;
+import com.simibubi.create.api.contraption.ContraptionType;
+import com.simibubi.create.api.registry.CreateRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -14,17 +25,6 @@ import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import com.simibubi.create.api.contraption.ContraptionType;
-import com.simibubi.create.api.contraption.BlockMovementChecks;
-import com.simibubi.create.api.registry.CreateRegistries;
-
-import com.electroradar.ElectroRadar;
-import com.electroradar.cannon.controller.InterceptControllerContent;
-import com.electroradar.cannon.controller.TargetControllerContent;
-import com.electroradar.radar.alarm.ShellAlarmContent;
-import com.electroradar.radar.monitor.RadarDisplayContent;
-import com.electroradar.radar.linker.LinkerContent;
-import com.electroradar.radar.network.NetworkBoundBlockItem;
 
 /** Регистрация контроллеров, панели, единого BlockEntity и творческой вкладки. */
 public final class RadarControllerContent {
@@ -74,8 +74,8 @@ public final class RadarControllerContent {
                         output.accept(SURFACE_RADAR_CONTROLLER_ITEM.get());
                         output.accept(RADAR_PANEL_ITEM.get());
                         output.accept(OVERVIEW_MODULE_ITEM.get());
-                        output.accept(com.electroradar.radar.bearing.RadarBearingContent.RADAR_BEARING_ITEM.get());
-                        output.accept(com.electroradar.radar.bearing.RadarBearingContent.ANTENNA_SECTION_ITEM.get());
+                        output.accept(RadarBearingContent.RADAR_BEARING_ITEM.get());
+                        output.accept(RadarBearingContent.ANTENNA_SECTION_ITEM.get());
                         output.accept(RadarDisplayContent.RADAR_DISPLAY_ITEM.get());
                         output.accept(TargetControllerContent.TARGET_CONTROLLER_ITEM.get());
                         output.accept(InterceptControllerContent.INTERCEPT_CONTROLLER_ITEM.get());

@@ -1,26 +1,25 @@
 package com.electroradar.radar.controller;
 
-import java.util.Optional;
-
-import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
-import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
-import com.simibubi.create.content.contraptions.IControlContraption;
-
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-
 import com.electroradar.radar.network.EndpointKey;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.NetworkIdBindingTarget;
 import com.electroradar.radar.visual.RadarVisualProfile;
 import com.electroradar.radar.visual.RadarVisualProfileSource;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
+import com.simibubi.create.content.contraptions.IControlContraption;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
  * Координатор установленного радара. Create capture, геометрия, сеть и сканирование делегируются
@@ -90,13 +89,13 @@ public final class RadarControllerBlockEntity extends BlockEntity
         return !assembly.hasActiveAssembly() || level instanceof ServerLevel serverLevel && assembly.confirmExternalDisassembly(this, serverLevel);
     }
     public void releaseStructureTransferProof() { assembly.releaseExternalProof(); }
-    public java.util.List<BlockPos> prepareForStructureTransfer() {
-        if (!(level instanceof ServerLevel serverLevel)) return java.util.List.of();
+    public List<BlockPos> prepareForStructureTransfer() {
+        if (!(level instanceof ServerLevel serverLevel)) return List.of();
         runtime.unregister("structure_transfer", this);
         return assembly.detachForTransfer(this, serverLevel);
     }
 
-    public void toggleAssembly(net.minecraft.world.entity.player.Player player) {
+    public void toggleAssembly(Player player) {
         getPersistentData().remove("electroradar_resume_assembly");
         if (level instanceof ServerLevel serverLevel) assembly.toggleAssembly(this, serverLevel, player);
     }

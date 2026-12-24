@@ -1,14 +1,13 @@
 package com.electroradar.client.monitor;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.electroradar.radar.monitor.MapFacing;
-import net.minecraft.resources.ResourceLocation;
-
 import com.electroradar.radar.monitor.RadarDisplayProjector;
 import com.electroradar.radar.visual.RadarVisualGeometry;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Общий для GUI и экранного BER преобразователь геометрии обзора в координаты квадратной карты.
@@ -37,7 +36,7 @@ final class MonitorSectorProjection {
         ArrayList<ProjectedSegment> outline = new ArrayList<>();
         for (var line : profile.coverage().outline()) projectSegment(profile, mapDimension, mapCenterX, mapCenterZ,
                 mapUp, offsetX, offsetZ, mapDiameter, line).ifPresent(outline::add);
-        var beam = frame == null ? java.util.Optional.<ProjectedSegment>empty()
+        var beam = frame == null ? Optional.<ProjectedSegment>empty()
                 : projectSegment(profile, mapDimension, mapCenterX, mapCenterZ, mapUp, offsetX, offsetZ,
                         mapDiameter, MonitorRotatingSweep.beam(frame, frame.sampledClientTick()));
         return new ProjectedCoverage(outline, beam.stream().toList(), List.of());
@@ -85,7 +84,7 @@ final class MonitorSectorProjection {
         return new ProjectedCoverage(outline, separators, sectors);
     }
 
-    private static java.util.Optional<ProjectedSegment> projectSegment(
+    private static Optional<ProjectedSegment> projectSegment(
             RadarVisualProfile profile, ResourceLocation mapDimension,
             double mapCenterX, double mapCenterZ, MapFacing mapUp,
             double offsetX, double offsetZ, double mapDiameter,
@@ -94,7 +93,7 @@ final class MonitorSectorProjection {
                 mapCenterX, mapCenterZ, mapUp, offsetX, offsetZ, mapDiameter, segment.start());
         RadarDisplayProjector.MapPoint end = projectPoint(profile, mapDimension,
                 mapCenterX, mapCenterZ, mapUp, offsetX, offsetZ, mapDiameter, segment.end());
-        if (start == null || end == null) return java.util.Optional.empty();
+        if (start == null || end == null) return Optional.empty();
         return clipSegment(new MapPoint(start.x(), start.y()), new MapPoint(end.x(), end.y()));
     }
 
@@ -110,7 +109,7 @@ final class MonitorSectorProjection {
     }
 
     /** Liang–Barsky сохраняет пересечение линии с краем карты вместо её полного скрытия. */
-    static java.util.Optional<ProjectedSegment> clipSegment(MapPoint first, MapPoint second) {
+    static Optional<ProjectedSegment> clipSegment(MapPoint first, MapPoint second) {
         double dx = second.x - first.x;
         double dy = second.y - first.y;
         double[] interval = {0.0D, 1.0D};
@@ -118,9 +117,9 @@ final class MonitorSectorProjection {
                 || !clipParameter(dx, RIGHT - first.x, interval)
                 || !clipParameter(-dy, first.y - BOTTOM, interval)
                 || !clipParameter(dy, TOP - first.y, interval)) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        return java.util.Optional.of(new ProjectedSegment(
+        return Optional.of(new ProjectedSegment(
                 new MapPoint(first.x + interval[0] * dx, first.y + interval[0] * dy),
                 new MapPoint(first.x + interval[1] * dx, first.y + interval[1] * dy)));
     }

@@ -1,8 +1,10 @@
 package com.electroradar.cannon.controller;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -36,7 +38,7 @@ class CbcDirectFireContractTest {
         assertTrue(tickCalls.contains("fireShot"));
         try (var input = getClass().getResourceAsStream("/electroradar.cbc-control.mixins.json")) {
             assertNotNull(input);
-            String config = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String config = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(config.contains("AutocannonDirectControlMixin"));
             assertFalse(config.contains("CannonDiagnosticsMixinPlugin"), "управление должно работать без диагностического флага");
         }

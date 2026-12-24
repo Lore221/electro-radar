@@ -1,6 +1,5 @@
 package com.electroradar.radar.bearing;
 
-import java.util.Optional;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.NetworkIdBindingTarget;
 import com.electroradar.radar.network.NetworkKind;
@@ -11,6 +10,8 @@ import com.electroradar.radar.visual.RadarVisualProfileSource;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.IControlContraption;
+import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -38,7 +39,7 @@ public final class RadarBearingBlockEntity extends BlockEntity
         if (!(level instanceof ServerLevel server)) return;
         var result = assembly.toggle(world, server.getGameTime());
         setChanged();
-        player.displayClientMessage(Component.translatable("message.electroradar.bearing." + result.name().toLowerCase(java.util.Locale.ROOT)), true);
+        player.displayClientMessage(Component.translatable("message.electroradar.bearing." + result.name().toLowerCase(Locale.ROOT)), true);
     }
     public void prepareForBlockRemoval() {
         if (level instanceof ServerLevel && assembly.active()) assembly.toggle(world, level.getGameTime());

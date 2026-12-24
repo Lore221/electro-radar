@@ -1,27 +1,5 @@
 package com.electroradar.radar.network;
 
-import com.electroradar.radar.spatial.RadarSpatial;
-import com.electroradar.radar.spatial.StructureBody;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-
 import com.electroradar.config.RadarServerConfig;
 import com.electroradar.radar.RadarDiagnostics;
 import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
@@ -31,11 +9,35 @@ import com.electroradar.radar.network.RadarNetworkState.Registration;
 import com.electroradar.radar.network.RadarNetworkState.SectorConfirmation;
 import com.electroradar.radar.network.RadarNetworkState.SourceLink;
 import com.electroradar.radar.network.RadarNetworkState.TargetEntry;
-import com.electroradar.radar.network.RadarNetworkState.VisitWindow;
 import com.electroradar.radar.network.RadarNetworkState.VisitPhase;
+import com.electroradar.radar.network.RadarNetworkState.VisitWindow;
 import com.electroradar.radar.network.RadarNetworkState.ZoneVisit;
 import com.electroradar.radar.scan.EntityRadarScanner;
 import com.electroradar.radar.scan.EntityTargetCategories;
+import com.electroradar.radar.spatial.RadarSpatial;
+import com.electroradar.radar.spatial.ScanAnchor;
+import com.electroradar.radar.spatial.StructureBody;
+import com.electroradar.radar.spatial.StructureContact;
+import com.electroradar.radar.visual.RadarVisualGeometry;
+import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * Серверный координатор секторного наблюдения и владелец регистраций, обнаружений и памяти.
@@ -61,8 +63,10 @@ import com.electroradar.radar.scan.EntityTargetCategories;
  */
 public final class RadarNetworkManager {
     private static final EntityRadarScanner SCANNER = new EntityRadarScanner();
-    private static final Map<MinecraftServer, RadarNetworkManager> MANAGERS =
-            Collections.synchronizedMap(new IdentityHashMap<>());
+    /** Все обращения к карте идут под {@code synchronized (MANAGERS)}. */
+    private static final Map<MinecraftServer, RadarNetworkManager> MANAGERS = new IdentityHashMap<>();
+    /** Длительность окна простого радара не зависит от серверной конфигурации. */
+    private static final long SIMPLE_RADAR_WINDOW_TICKS = 10L;
     private final MinecraftServer server;
     private final Map<EndpointKey, Registration> endpointIndex = new HashMap<>();
     private final Map<NetworkId, Set<EndpointKey>> endpointsByNetwork = new HashMap<>();
@@ -130,7 +134,7 @@ public final class RadarNetworkManager {
         Objects.requireNonNull(policy, "policy");
         Objects.requireNonNull(source, "source");
         ensureCompatiblePolicy(endpoint, networkId, policy);
-        kinds().claim(networkId,source.networkKind());
+        kinds().claim(networkId, source.networkKind());
         NetworkRuntime existing = networks.get(networkId);
         if (source.networkKind() == NetworkKind.INTERCEPTION
                 || existing != null && existing.kind != null && existing.kind != source.networkKind())
@@ -175,9 +179,9 @@ public final class RadarNetworkManager {
     }
 
     /** Фиксирует тип при создании/копировании ID до первой регистрации прибора. */
-    public void declareNetworkKind(NetworkId id,NetworkKind kind) {
+    public void declareNetworkKind(NetworkId id, NetworkKind kind) {
         checkActive();
-        kinds().claim(Objects.requireNonNull(id),Objects.requireNonNull(kind));
+        kinds().claim(Objects.requireNonNull(id), Objects.requireNonNull(kind));
     }
 
     public Optional<NetworkKind> networkKind(NetworkId id) {
@@ -366,7 +370,9 @@ public final class RadarNetworkManager {
                     resetWindow(network);
                     continue;
                 }
-                boolean boundary = advanceWindow(network, network.kind == NetworkKind.SIMPLE_RADAR ? 10 : parameters.sectorTicks());
+                long windowTicks = network.kind == NetworkKind.SIMPLE_RADAR
+                        ? SIMPLE_RADAR_WINDOW_TICKS : parameters.sectorTicks();
+                boolean boundary = advanceWindow(network, windowTicks);
                 if (!network.windowStarted()) continue;
                 if (boundary) {
                     // Общая граница задаёт публикацию; посещение источника может длиться несколько окон.
@@ -743,52 +749,7 @@ public final class RadarNetworkManager {
             SectorConfirmation confirmation = link == null ? null : link.sectors.get(sectorIndex);
             if (confirmation == null) continue;
             try {
-                if (target.sourceKind() == TargetRef.SourceKind.MOVING_STRUCTURE) {
-                    ServerLevel level = server.getLevel(target.dimension());
-                    if (network.kind == NetworkKind.SIMPLE_RADAR) {
-                        var contact = level == null ? Optional.<com.electroradar.radar.spatial.StructureContact>empty()
-                                : RadarSpatial.backend().structureContact(level, target.id());
-                        if (contact.isEmpty() || !contact.orElseThrow().intersects(sector.area())
-                                || endpoint instanceof EndpointKey.Moving moving && moving.structureId().equals(target.id())) {
-                            freezeConfirmation(confirmation,zone.window.fadeDurationTicks(),changed,network.id);
-                        } else {
-                            if (state.publishMeasurement(target,confirmation,
-                                    LiveResult.observedPoint(serverTick,contact.orElseThrow().bounds().getCenter(),
-                                            contact.orElseThrow().anchor(endpoint,sector.area())),Set.of()))
-                                changed.add(network.id);
-                            confirmation.lastSuccessfulVisitTick=serverTick;
-                        }
-                        continue;
-                    }
-                    var body = level == null ? Optional.<StructureBody>empty()
-                            : RadarSpatial.backend().structure(level, target.id());
-                    var scanPoint = body.flatMap(value -> value.scanPoint(sector.area()));
-                    if (scanPoint.isEmpty()) {
-                        freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
-                    } else {
-                        var point = scanPoint.get();
-                        var anchor = new com.electroradar.radar.spatial.ScanAnchor(endpoint,
-                                new com.electroradar.radar.visual.RadarVisualGeometry.Point(point.x, point.z));
-                        LiveResult next = LiveResult.observedStructure(serverTick, body.orElseThrow(), anchor);
-                        if (state.publishMeasurement(target, confirmation, next,
-                                Set.of(TargetCategory.MOVING_STRUCTURE))) changed.add(network.id);
-                        confirmation.lastSuccessfulVisitTick = serverTick;
-                    }
-                    continue;
-                }
-                Entity entity = cache.resolve(target);
-                if (entity == null || !EntityRadarScanner.anyHitboxInside(entity, sector.area())) {
-                    freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
-                    continue;
-                }
-                boolean anonymous = network.kind == NetworkKind.SIMPLE_RADAR;
-                LiveResult next = anonymous ? LiveResult.observedPoint(serverTick,RadarSpatial.worldPosition(entity))
-                        : LiveResult.observed(serverTick, RadarSpatial.worldPosition(entity), entity.getType());
-                if (state.publishMeasurement(target, confirmation, next, anonymous ? Set.of()
-                        : EntityTargetCategories.classify(entity.getClass(), entity.getType().getCategory()))) {
-                    changed.add(network.id);
-                }
-                confirmation.lastSuccessfulVisitTick = serverTick;
+                trackKnownTarget(network, endpoint, state, target, confirmation, sector, zone, cache, changed);
             } catch (RuntimeException exception) {
                 freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
                 RadarDiagnostics.logException("known_target_check_failed", network.id, endpoint,
@@ -798,6 +759,83 @@ public final class RadarNetworkManager {
         zone.metrics.uuidLookups += cache.uuidLookups - lookupsBefore;
         zone.metrics.cacheHits += cache.cacheHits - hitsBefore;
         zone.metrics.checkDurationNanos += System.nanoTime() - startedAt;
+    }
+
+    /** Один известный таргет на шаге сети; ошибка обрабатывается вызывающим циклом. */
+    private void trackKnownTarget(NetworkRuntime network, EndpointKey endpoint, RadarState state,
+                                  TargetRef target, SectorConfirmation confirmation,
+                                  RadarObservationPlan.Sector sector, ZoneVisit zone,
+                                  PhaseEntityCache cache, Set<NetworkId> changed) {
+        if (target.sourceKind() == TargetRef.SourceKind.MOVING_STRUCTURE) {
+            trackMovingStructure(network, endpoint, state, target, confirmation, sector, zone, changed);
+            return;
+        }
+        Entity entity = cache.resolve(target);
+        if (entity == null || !EntityRadarScanner.anyHitboxInside(entity, sector.area())) {
+            freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
+            return;
+        }
+        boolean anonymous = network.kind == NetworkKind.SIMPLE_RADAR;
+        Vec3 position = RadarSpatial.worldPosition(entity);
+        LiveResult next = anonymous
+                ? LiveResult.observedPoint(serverTick, position)
+                : LiveResult.observed(serverTick, position, entity.getType());
+        Set<TargetCategory> categories = anonymous
+                ? Set.of()
+                : EntityTargetCategories.classify(entity.getClass(), entity.getType().getCategory());
+        if (state.publishMeasurement(target, confirmation, next, categories)) changed.add(network.id);
+        confirmation.lastSuccessfulVisitTick = serverTick;
+    }
+
+    /** Движущаяся структура Sable: контакт для простого радара или тело с точкой сканирования. */
+    private void trackMovingStructure(NetworkRuntime network, EndpointKey endpoint, RadarState state,
+                                      TargetRef target, SectorConfirmation confirmation,
+                                      RadarObservationPlan.Sector sector, ZoneVisit zone,
+                                      Set<NetworkId> changed) {
+        ServerLevel level = server.getLevel(target.dimension());
+        if (network.kind == NetworkKind.SIMPLE_RADAR) {
+            trackSimpleRadarContact(network, endpoint, state, target, confirmation, sector, zone, level, changed);
+            return;
+        }
+        Optional<StructureBody> body = level == null
+                ? Optional.empty()
+                : RadarSpatial.backend().structure(level, target.id());
+        Optional<Vec3> scanPoint = body.flatMap(value -> value.scanPoint(sector.area()));
+        if (scanPoint.isEmpty()) {
+            freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
+            return;
+        }
+        Vec3 point = scanPoint.get();
+        ScanAnchor anchor = new ScanAnchor(endpoint, new RadarVisualGeometry.Point(point.x, point.z));
+        LiveResult next = LiveResult.observedStructure(serverTick, body.orElseThrow(), anchor);
+        if (state.publishMeasurement(target, confirmation, next, Set.of(TargetCategory.MOVING_STRUCTURE))) {
+            changed.add(network.id);
+        }
+        confirmation.lastSuccessfulVisitTick = serverTick;
+    }
+
+    private void trackSimpleRadarContact(NetworkRuntime network, EndpointKey endpoint, RadarState state,
+                                         TargetRef target, SectorConfirmation confirmation,
+                                         RadarObservationPlan.Sector sector, ZoneVisit zone,
+                                         ServerLevel level, Set<NetworkId> changed) {
+        Optional<StructureContact> maybeContact = level == null
+                ? Optional.empty()
+                : RadarSpatial.backend().structureContact(level, target.id());
+        if (maybeContact.isEmpty()) {
+            freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
+            return;
+        }
+        StructureContact contact = maybeContact.get();
+        boolean ownContact = endpoint instanceof EndpointKey.Moving moving
+                && moving.structureId().equals(target.id());
+        if (!contact.intersects(sector.area()) || ownContact) {
+            freezeConfirmation(confirmation, zone.window.fadeDurationTicks(), changed, network.id);
+            return;
+        }
+        LiveResult next = LiveResult.observedPoint(serverTick, contact.bounds().getCenter(),
+                contact.anchor(endpoint, sector.area()));
+        if (state.publishMeasurement(target, confirmation, next, Set.of())) changed.add(network.id);
+        confirmation.lastSuccessfulVisitTick = serverTick;
     }
 
     /** Закрывает все активные зоны источника независимо друг от друга. */
@@ -858,7 +896,7 @@ public final class RadarNetworkManager {
     private int forgetFadedConfirmations(NetworkRuntime network, EndpointKey endpoint, RadarState state,
                                          Set<NetworkId> changed) {
         int forgotten = 0;
-        java.util.Iterator<Map.Entry<TargetRef, SourceLink>> detections = state.detections.entrySet().iterator();
+        Iterator<Map.Entry<TargetRef, SourceLink>> detections = state.detections.entrySet().iterator();
         while (detections.hasNext()) {
             Map.Entry<TargetRef, SourceLink> detection = detections.next();
             SourceLink link = detection.getValue();
@@ -1037,7 +1075,7 @@ public final class RadarNetworkManager {
     }
 
     /** Текущее окно радара и успешные активные зоны для одного визуального профиля. */
-    public record RadarVisualWindow(com.electroradar.radar.visual.RadarVisualProfile profile,
+    public record RadarVisualWindow(RadarVisualProfile profile,
                                     List<Integer> activeSectorIndices, long startTick, long endTick) {
         public RadarVisualWindow {
             Objects.requireNonNull(profile, "profile");

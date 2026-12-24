@@ -1,20 +1,20 @@
 package com.electroradar.radar.monitor;
 
-import com.electroradar.radar.spatial.RadarSpatial;
-
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-
 import com.electroradar.radar.monitor.network.MonitorPayloads;
 import com.electroradar.radar.monitor.network.MonitorSnapshotPayload;
 import com.electroradar.radar.network.ConsumerConnection;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.RadarNetworkManager;
 import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.spatial.RadarSpatial;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Единственный владелец снимка корневого экрана, его номеров и истории рассылки.
@@ -47,7 +47,7 @@ final class MonitorSnapshotRuntime {
     /** Следующая рассылка обязательна и несёт геометрию, даже если sequence не изменилась. */
     private boolean broadcastRequired = true;
 
-    private final java.util.Set<java.util.UUID> knownWatchers = new java.util.HashSet<>();
+    private final Set<UUID> knownWatchers = new HashSet<>();
     private final MonitorRefreshGate refreshGate = new MonitorRefreshGate();
     private boolean watcherReconciliationInitialized;
     private long lastWatcherReconciliationTick;
@@ -105,7 +105,7 @@ final class MonitorSnapshotRuntime {
                 watcherReconciliationInitialized = true;
                 lastWatcherReconciliationTick = now;
                 var watchers = RadarSpatial.backend().watchers(serverLevel, owner.getBlockPos());
-                java.util.Set<java.util.UUID> current = new java.util.HashSet<>();
+                Set<UUID> current = new HashSet<>();
                 for (ServerPlayer watcher : watchers) {
                     current.add(watcher.getUUID());
                     if (!knownWatchers.contains(watcher.getUUID())) {

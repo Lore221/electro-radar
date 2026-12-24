@@ -3,11 +3,13 @@ package com.electroradar.cannon.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.Test;
+
 import com.electroradar.cannon.ballistics.ProjectileProfile;
 import com.electroradar.cannon.ballistics.TrajectoryTrace;
 import com.electroradar.cannon.ballistics.Vector3;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
 
 class TrajectoryCheckCacheTest {
     private static final Object LEVEL = new Object();
@@ -23,7 +25,7 @@ class TrajectoryCheckCacheTest {
     @Test void autocannonReusesOnlyAnIdenticalPathForAtMostThreeTicks() {
         var cache = new TrajectoryCheckCache();
         var calls = new AtomicInteger();
-        java.util.function.Supplier<TrajectoryTrace.Result> check = () -> { calls.incrementAndGet(); return result(TrajectoryTrace.Status.CLEAR); };
+        Supplier<TrajectoryTrace.Result> check = () -> { calls.incrementAndGet(); return result(TrajectoryTrace.Status.CLEAR); };
         var key = key(Vector3.ZERO, .5);
         assertFalse(cache.check(key, 100, true, check).reused());
         assertTrue(cache.check(key, 102, true, check).reused());

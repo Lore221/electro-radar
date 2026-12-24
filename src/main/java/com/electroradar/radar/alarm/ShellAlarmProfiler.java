@@ -1,10 +1,11 @@
 package com.electroradar.radar.alarm;
 
-import java.util.Locale;
 import com.mojang.logging.LogUtils;
-import org.slf4j.Logger;
+import java.util.Arrays;
+import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import org.slf4j.Logger;
 
 /** Короткая сводка за 20 обновлений одного Alarm; выключенный режим не читает часы. */
 final class ShellAlarmProfiler {
@@ -47,7 +48,7 @@ final class ShellAlarmProfiler {
                 us(Stage.ZONE), us(Stage.QUERY), us(Stage.OBSERVE), us(Stage.FORECAST), us(Stage.PUBLISH),
                 decimal(targets / (double) ticks), peakTargets, decimal(shells / (double) ticks), peakShells,
                 predictions, searches, evaluated, fallbacks);
-        java.util.Arrays.fill(stages, 0);
+        Arrays.fill(stages, 0);
         ticks = peakTargets = peakShells = 0;
         total = peak = searches = evaluated = fallbacks = predictions = targets = shells = 0;
     }

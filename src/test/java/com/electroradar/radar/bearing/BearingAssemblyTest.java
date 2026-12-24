@@ -1,8 +1,10 @@
 package com.electroradar.radar.bearing;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.electroradar.radar.simple.RadarRotation;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class BearingAssemblyTest {
     @Test void rightClickCapturesOneToFiveSectionsAndSecondClickRestoresThem() {
@@ -37,7 +39,7 @@ class BearingAssemblyTest {
         int sections = 3;
         UUID entity;
         @Override public int discoverSections() { return sections; }
-        @Override public UUID capture(int count, com.electroradar.radar.simple.RadarRotation rotation) {
+        @Override public UUID capture(int count, RadarRotation rotation) {
             sections = 0; return entity = UUID.randomUUID();
         }
         @Override public boolean available(UUID id) { return id.equals(entity); }

@@ -2,15 +2,14 @@ package com.electroradar.radar.alarm;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.util.List;
-import java.util.Random;
-import java.util.UUID;
-
-import org.junit.jupiter.api.Test;
-
 import com.electroradar.cannon.ballistics.Vector3;
 import com.electroradar.cannon.intercept.HostileShell;
 import com.electroradar.cannon.intercept.LinearDragMotion;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 /** Зона на движущейся структуре: повёрнута её позой и движется вместе с ней. */
 class MovingZoneTest {
@@ -103,13 +102,13 @@ class MovingZoneTest {
             ZoneFrame frame = new ZoneFrame(Vector3.ZERO, velocity.scale(age), new Vector3(1, 0, 0),
                     new Vector3(0, 1, 0), new Vector3(0, 0, 1));
             tracker.refresh(List.of(observe(id, age, shell)), new ZoneVolume(box(-2, -10, 10, 2, 10, 20), frame, velocity),
-                    java.util.Set.of(), null);
+                    Set.of(), null);
         }
         assertEquals(1, tracker.predictionCount());
         ZoneFrame jumped = new ZoneFrame(Vector3.ZERO, new Vector3(30, 0, 0), new Vector3(1, 0, 0),
                 new Vector3(0, 1, 0), new Vector3(0, 0, 1));
         tracker.refresh(List.of(observe(id, 5, shell)), new ZoneVolume(box(-2, -10, 10, 2, 10, 20), jumped, velocity),
-                java.util.Set.of(), null);
+                Set.of(), null);
         assertEquals(2, tracker.predictionCount());
     }
 

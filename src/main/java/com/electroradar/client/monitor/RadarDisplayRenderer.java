@@ -1,13 +1,19 @@
 package com.electroradar.client.monitor;
 
+import com.electroradar.ElectroRadar;
+import com.electroradar.config.RadarClientConfig;
 import com.electroradar.radar.monitor.MapFacing;
+import com.electroradar.radar.monitor.MonitorSnapshotData;
+import com.electroradar.radar.monitor.RadarDisplayBlock;
+import com.electroradar.radar.monitor.RadarDisplayBlockEntity;
+import com.electroradar.radar.monitor.RadarDisplayProjector;
+import com.electroradar.radar.monitor.RadarDisplayStructureResolver;
+import com.electroradar.radar.spatial.Placement;
 import com.electroradar.radar.spatial.RadarSpatial;
-
-import java.util.List;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -18,14 +24,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-
-import com.electroradar.ElectroRadar;
-import com.electroradar.config.RadarClientConfig;
-import com.electroradar.radar.monitor.MonitorSnapshotData;
-import com.electroradar.radar.monitor.RadarDisplayBlock;
-import com.electroradar.radar.monitor.RadarDisplayBlockEntity;
-import com.electroradar.radar.monitor.RadarDisplayProjector;
-import com.electroradar.radar.monitor.RadarDisplayStructureResolver;
 
 /**
  * Рисует одну общую карту от корневой панели. Рамки панелей и CT остаются моделям блоков;
@@ -156,7 +154,7 @@ public final class RadarDisplayRenderer implements BlockEntityRenderer<RadarDisp
         Minecraft minecraft = Minecraft.getInstance();
         MonitorClientState.View view = null;
         // Структура может исчезнуть в этом кадре: без размещения карта просто не рисуется.
-        var rootPlacement = minecraft.level == null ? java.util.Optional.<com.electroradar.radar.spatial.Placement>empty()
+        var rootPlacement = minecraft.level == null ? Optional.<Placement>empty()
                 : RadarSpatial.placement(minecraft.level, display.rootPosition());
         if (rootPlacement.isPresent()) {
             MonitorDisplayKey key = new MonitorDisplayKey(minecraft.level.dimension().location(),

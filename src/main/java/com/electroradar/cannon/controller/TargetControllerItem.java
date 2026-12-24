@@ -1,11 +1,11 @@
 package com.electroradar.cannon.controller;
 
+import com.electroradar.radar.network.NetworkBoundBlockItem;
+import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkKind;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-
-import com.electroradar.radar.network.NetworkBoundBlockItem;
-import com.electroradar.radar.network.NetworkId;
 
 /**
  * Предмет контроллера: как и монитор, копирует сеть по ПКМ на её устройство и передаёт её
@@ -16,9 +16,9 @@ public final class TargetControllerItem extends NetworkBoundBlockItem {
         super(block, properties, "message.electroradar.target_controller.bound");
     }
 
-    @Override protected boolean acceptsBinding(com.electroradar.radar.network.NetworkKind kind) {
-        return kind == com.electroradar.radar.network.NetworkKind.RADAR
-                || kind == com.electroradar.radar.network.NetworkKind.SIMPLE_RADAR;
+    @Override protected boolean acceptsBinding(NetworkKind kind) {
+        return kind == NetworkKind.RADAR
+                || kind == NetworkKind.SIMPLE_RADAR;
     }
 
     @Override

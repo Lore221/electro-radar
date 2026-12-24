@@ -1,9 +1,18 @@
 package com.electroradar.client.alarm;
 
-import java.util.UUID;
-import org.lwjgl.glfw.GLFW;
+import com.electroradar.ElectroRadar;
+import com.electroradar.compat.sable.client.SableZoneSelectionPreview;
+import com.electroradar.radar.alarm.ProtectionZone;
+import com.electroradar.radar.alarm.ProtectionZoneSpace;
+import com.electroradar.radar.alarm.ShellAlarmBlockEntity;
+import com.electroradar.radar.alarm.ZoneResizePayload;
+import com.electroradar.radar.alarm.ZoneSelectPayload;
+import com.electroradar.radar.alarm.ZoneSelectionItem;
+import com.electroradar.radar.alarm.ZoneSelectionTargeting;
+import com.electroradar.radar.spatial.SpatialTransform;
 import com.simibubi.create.AllKeys;
 import com.simibubi.create.foundation.utility.RaycastHelper;
+import java.util.UUID;
 import net.createmod.catnip.math.VecHelper;
 import net.createmod.catnip.outliner.Outliner;
 import net.minecraft.client.Minecraft;
@@ -16,19 +25,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import com.electroradar.ElectroRadar;
-import com.electroradar.radar.alarm.ProtectionZone;
-import com.electroradar.radar.alarm.ProtectionZoneSpace;
-import com.electroradar.radar.alarm.ShellAlarmBlockEntity;
-import com.electroradar.radar.alarm.ZoneResizePayload;
-import com.electroradar.radar.alarm.ZoneSelectPayload;
-import com.electroradar.radar.alarm.ZoneSelectionItem;
-import com.electroradar.radar.alarm.ZoneSelectionTargeting;
-import com.electroradar.radar.spatial.SpatialTransform;
+import org.lwjgl.glfw.GLFW;
 
 /** Input intent goes to the server; Catnip owns outline ticking and frame interpolation. */
 @EventBusSubscriber(modid = ElectroRadar.MOD_ID, value = Dist.CLIENT)
@@ -106,8 +108,8 @@ public final class ZoneSelectionClientEvents {
     }
 
     private static void updateStructurePreview(AABB selection) {
-        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
-            com.electroradar.compat.sable.client.SableZoneSelectionPreview.update(selection);
+        if (ModList.get().isLoaded("sable")) {
+            SableZoneSelectionPreview.update(selection);
         }
     }
 

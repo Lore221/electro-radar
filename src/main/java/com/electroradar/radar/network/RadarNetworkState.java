@@ -3,6 +3,7 @@ package com.electroradar.radar.network;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -101,10 +102,10 @@ final class RadarNetworkState {
     }
 
     /** Одно неизменяемое окно источника, в котором могут наблюдаться несколько зон. */
-    record VisitWindow(java.util.List<Integer> activeSectorIndices, long startTick, long endTick,
+    record VisitWindow(List<Integer> activeSectorIndices, long startTick, long endTick,
                        long fadeDurationTicks, long geometryRevision) {
         VisitWindow {
-            activeSectorIndices = java.util.List.copyOf(activeSectorIndices);
+            activeSectorIndices = List.copyOf(activeSectorIndices);
         }
 
         boolean sameWindow(ObservationWindowSchedule.ObservationWindow window, long geometry) {

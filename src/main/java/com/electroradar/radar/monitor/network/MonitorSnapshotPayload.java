@@ -1,37 +1,34 @@
 package com.electroradar.radar.monitor.network;
 
-import com.electroradar.radar.network.EndpointKey;
-import com.electroradar.radar.network.EndpointKeyCodec;
-import com.electroradar.radar.spatial.Silhouette;
-import com.electroradar.radar.spatial.ScanAnchor;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
-import io.netty.buffer.Unpooled;
-
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-
 import com.electroradar.ElectroRadar;
 import com.electroradar.radar.monitor.MonitorSnapshotData;
 import com.electroradar.radar.monitor.MonitorTargetData;
 import com.electroradar.radar.monitor.MonitorVisualPhase;
+import com.electroradar.radar.network.EndpointKey;
+import com.electroradar.radar.network.EndpointKeyCodec;
 import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.simple.RadarRotation;
+import com.electroradar.radar.spatial.ScanAnchor;
+import com.electroradar.radar.spatial.Silhouette;
 import com.electroradar.radar.visual.RadarSectorOrder;
 import com.electroradar.radar.visual.RadarVisualAnimation;
 import com.electroradar.radar.visual.RadarVisualFadeStyle;
 import com.electroradar.radar.visual.RadarVisualGeometry;
 import com.electroradar.radar.visual.RadarVisualProfile;
-import com.electroradar.radar.simple.RadarRotation;
+import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Одна часть полного снимка монитора. Части одной серии имеют общий заголовок и применяются
