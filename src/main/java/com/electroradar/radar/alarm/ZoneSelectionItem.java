@@ -3,7 +3,6 @@ package com.electroradar.radar.alarm;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -39,7 +39,7 @@ public final class ZoneSelectionItem extends Item {
         return tag.hasUUID("SelectionId") ? Optional.of(tag.getUUID("SelectionId")) : Optional.empty();
     }
 
-    public static Optional<BlockPos> firstCorner(ItemStack stack, net.minecraft.resources.ResourceLocation dimension) {
+    public static Optional<BlockPos> firstCorner(ItemStack stack, ResourceLocation dimension) {
         CompoundTag tag = data(stack);
         return dimension.toString().equals(tag.getString("Dimension")) && tag.contains("First", Tag.TAG_LONG)
                 ? Optional.of(BlockPos.of(tag.getLong("First"))) : Optional.empty();

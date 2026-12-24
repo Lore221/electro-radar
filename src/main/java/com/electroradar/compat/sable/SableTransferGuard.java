@@ -1,9 +1,11 @@
 package com.electroradar.compat.sable;
 
 import com.electroradar.radar.controller.RadarControllerBlockEntity;
+import com.simibubi.create.content.contraptions.AssemblyException;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
@@ -30,8 +32,8 @@ public final class SableTransferGuard {
         var plot = container == null ? null : container.getPlot(new ChunkPos(position));
         return plot == null || ready(plot.getSubLevel());
     }
-    public static com.simibubi.create.content.contraptions.AssemblyException assemblyFailure() {
-        return new com.simibubi.create.content.contraptions.AssemblyException(
-                net.minecraft.network.chat.Component.translatable("message.electroradar.assembly.transfer_unavailable"));
+    public static AssemblyException assemblyFailure() {
+        return new AssemblyException(
+                Component.translatable("message.electroradar.assembly.transfer_unavailable"));
     }
 }

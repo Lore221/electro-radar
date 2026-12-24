@@ -1,22 +1,24 @@
 package com.electroradar.client.alarm;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.createmod.catnip.outliner.AABBOutline;
 import net.createmod.catnip.outliner.ChasingAABBOutline;
+import net.createmod.catnip.outliner.Outliner;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector4f;
-import net.createmod.catnip.outliner.Outliner;
-import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class ZoneSelectionOutlinesTest {
     @Test void structureSelectionKeepsLocalChasingBoxForSableRenderInterpolation() {
         Outliner outliner = new Outliner();
         ZoneSelectionOutlines selection = new ZoneSelectionOutlines(outliner);
         AABB local = new AABB(1000000, 0, 1000000, 1000003, 2, 1000004);
-        selection.update(local, net.minecraft.core.Direction.UP, 0, null);
+        selection.update(local, Direction.UP, 0, null);
         assertEquals(1, outliner.getOutlines().size(), "Sable needs one local box, not tick-transformed edges");
         var outline = outliner.getOutlines().values().iterator().next().getOutline();
         assertInstanceOf(ChasingAABBOutline.class, outline);

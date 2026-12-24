@@ -1,10 +1,12 @@
 package com.electroradar.radar.bearing;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 /** Fake world is a system boundary: the production restoration command drives it unchanged. */
 class BearingRestorationTest {
@@ -19,7 +21,7 @@ class BearingRestorationTest {
     @Test void interruptedRestorationResumesFromItsSavedCheckpointWithoutDuplicatingSections() {
         World world = new World();
         world.refuse = 1;
-        var source = new java.util.LinkedHashMap<Integer, String>();
+        var source = new LinkedHashMap<Integer, String>();
         source.put(0, "antenna"); source.put(1, "antenna"); source.put(2, "antenna");
         var checkpoint = new HashSet<Integer>();
         assertFalse(BearingRestoration.restore(source, checkpoint, world));
@@ -33,7 +35,7 @@ class BearingRestorationTest {
     @Test void restoredSectionRemovedByPlayerIsNeverRecreatedDuringRecovery() {
         World world = new World();
         world.refuse = 1;
-        var source = new java.util.LinkedHashMap<Integer, String>();
+        var source = new LinkedHashMap<Integer, String>();
         source.put(0, "antenna"); source.put(1, "antenna");
         var checkpoint = new HashSet<Integer>();
         assertFalse(BearingRestoration.restore(source, checkpoint, world));

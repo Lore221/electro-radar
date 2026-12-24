@@ -5,10 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
-
 import org.junit.jupiter.api.Test;
 
 class InterceptSearchTest {
@@ -123,7 +124,7 @@ class InterceptSearchTest {
         FireSolution cold = InterceptSearch.search(request).solution().orElseThrow();
 
         InterceptRequest moved = new InterceptRequest(flight, TargetForecast.stationary(new Vector3(400.05D, 0.0D, 0.0D)),
-                request.constraints(), horizon, java.util.OptionalInt.of(cold.tick()));
+                request.constraints(), horizon, OptionalInt.of(cold.tick()));
         InterceptResult warm = InterceptSearch.search(moved);
         assertEquals(InterceptResult.Status.FOUND, warm.status());
         assertTrue(warm.visitedTicks() <= 3);
@@ -153,7 +154,7 @@ class InterceptSearchTest {
                 assertEquals(InterceptResult.Status.NO_SOLUTION, result.status(), "hint " + hint + " budget " + budget);
             }
         }
-        assertEquals(new InterceptResult(InterceptResult.Status.PENDING, java.util.Optional.empty(), 7, 0, 0),
+        assertEquals(new InterceptResult(InterceptResult.Status.PENDING, Optional.empty(), 7, 0, 0),
                 InterceptSearch.search(unreachable, 7, 0, solution -> true));
     }
 

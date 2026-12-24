@@ -1,35 +1,9 @@
 package com.electroradar.cannon.controller;
 
-import com.electroradar.radar.spatial.RadarSpatial;
-
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.function.Supplier;
-
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
-import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
-import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
-
 import com.electroradar.cannon.ballistics.AimConstraints;
 import com.electroradar.cannon.ballistics.FireSolution;
-import com.electroradar.cannon.ballistics.Vector3;
 import com.electroradar.cannon.ballistics.TrajectoryTrace;
+import com.electroradar.cannon.ballistics.Vector3;
 import com.electroradar.cannon.diagnostics.CannonDiagnostics;
 import com.electroradar.cannon.diagnostics.ShotPrediction;
 import com.electroradar.cannon.mount.CannonKind;
@@ -43,6 +17,29 @@ import com.electroradar.radar.network.NetworkLinkTarget;
 import com.electroradar.radar.network.TargetAvailability;
 import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.network.TargetSources;
+import com.electroradar.radar.spatial.RadarSpatial;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Контроллер наведения: наводит соседнюю установку CBC на цель, выбранную на мониторе сети, и
@@ -260,8 +257,8 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
         if (!permitted) return Optional.empty();
         if (target.sourceKind() == TargetRef.SourceKind.MOVING_STRUCTURE) {
             if (sources.liveResult().orElseThrow().structure().isEmpty()) {
-                return RadarSpatial.backend().structureContact(level,target.id()).map(contact ->
-                        new AimTarget(contact.bounds(),contact.velocity(),false,"sable:"+target.id()));
+                return RadarSpatial.backend().structureContact(level, target.id()).map(contact ->
+                        new AimTarget(contact.bounds(), contact.velocity(), false, "sable:" + target.id()));
             }
             return RadarSpatial.backend().structure(level, target.id()).map(body -> {
                 var measured = body.measurement();

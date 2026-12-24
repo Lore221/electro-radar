@@ -1,22 +1,20 @@
 package com.electroradar.radar.monitor;
 
+import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.spatial.RadarSpatial;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.server.level.ServerLevel;
-
-import com.electroradar.radar.network.NetworkId;
 
 /**
  * Серверный резолвер физической сборки дисплея.
@@ -78,7 +76,7 @@ final class RadarDisplayAssembly {
         if (networkId == null) {
             // Копия NetworkId на панелях нужна только для восстановления после смены корня.
             networkId = members.stream().map(RadarDisplayBlockEntity::networkId)
-                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                    .filter(Objects::nonNull).findFirst().orElse(null);
             if (networkId != null) root.setNetworkIdFromAssembly(networkId);
         }
 
@@ -164,7 +162,7 @@ final class RadarDisplayAssembly {
 
         RadarDisplayBlockEntity newRoot = survivors.getFirst();
         NetworkId networkId = survivors.stream().map(RadarDisplayBlockEntity::networkId)
-                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                .filter(Objects::nonNull).findFirst().orElse(null);
         newRoot.promoteToRoot(panel.displayId(), networkId, panel.rootPosition(), "orphan_recovery");
         for (RadarDisplayBlockEntity survivor : survivors) {
             survivor.setAssemblyRoot(newRoot.getBlockPos(), panel.displayId(), networkId);

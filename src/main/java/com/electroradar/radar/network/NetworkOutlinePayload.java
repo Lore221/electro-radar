@@ -1,16 +1,15 @@
 package com.electroradar.radar.network;
 
+import com.electroradar.ElectroRadar;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-
-import com.electroradar.ElectroRadar;
 
 /**
  * Компактный серверный список загруженных статических участников сети для одного игрока.
@@ -64,7 +63,7 @@ public record NetworkOutlinePayload(ResourceLocation dimension, NetworkId networ
         if (count < 0 || count > MAX_ENTRIES) {
             throw new IllegalArgumentException("Network outline payload exceeds its entry limit");
         }
-        java.util.ArrayList<Entry> entries = new java.util.ArrayList<>(count);
+        ArrayList<Entry> entries = new ArrayList<>(count);
         for (int index = 0; index < count; index++) {
             entries.add(new Entry(buffer.readBlockPos(), buffer.readResourceLocation()));
         }

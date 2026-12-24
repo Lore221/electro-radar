@@ -1,14 +1,15 @@
 package com.electroradar.radar.alarm;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-
 import com.electroradar.cannon.ballistics.Vector3;
 import com.electroradar.radar.network.EndpointKey;
 import com.electroradar.radar.spatial.Placement;
 import com.electroradar.radar.spatial.RadarSpatial;
 import com.electroradar.radar.spatial.SpatialTransform;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Пространство, в котором выбрана зона. Блоки движущейся структуры хранятся в её собственных
@@ -41,7 +42,7 @@ public final class ProtectionZoneSpace {
     }
 
     /** Структура, в координатах которой хранится позиция; пусто — обычный мир. */
-    public static java.util.Optional<java.util.UUID> structureOf(Level level, BlockPos position) {
+    public static Optional<UUID> structureOf(Level level, BlockPos position) {
         return RadarSpatial.backend().selectionPlacement(level, position)
                 .filter(placement -> placement.endpoint() instanceof EndpointKey.Moving)
                 .map(placement -> ((EndpointKey.Moving) placement.endpoint()).structureId());
@@ -51,7 +52,7 @@ public final class ProtectionZoneSpace {
      * Точка в воздухе задаётся в мире; если первый угол лежит на структуре, она переводится в
      * координаты этой структуры, чтобы оба угла были в одном пространстве.
      */
-    public static BlockPos airPoint(Level level, Vec3 world, java.util.Optional<BlockPos> firstCorner) {
+    public static BlockPos airPoint(Level level, Vec3 world, Optional<BlockPos> firstCorner) {
         SpatialTransform space = firstCorner.map(first -> at(level, first)).orElse(SpatialTransform.IDENTITY);
         return BlockPos.containing(space.isIdentity() ? world : space.toLocal(world));
     }

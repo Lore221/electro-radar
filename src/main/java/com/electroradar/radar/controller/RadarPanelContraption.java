@@ -1,25 +1,24 @@
 package com.electroradar.radar.controller;
 
+import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.network.EndpointKey;
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.contraption.ContraptionType;
 import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.bearing.BearingContraption;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
-
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
-
-import com.electroradar.radar.RadarDiagnostics;
-import com.electroradar.radar.network.EndpointKey;
+import org.apache.commons.lang3.tuple.ImmutablePair;
 
 /**
  * Create-тип только для уже проверенной стационарной апертуры. Наследование BearingContraption
@@ -111,7 +110,7 @@ public final class RadarPanelContraption extends BearingContraption {
             StructureBlockInfo block = captured.getKey();
             BlockState capturedState = discovery.apertureKind() == RadarApertureKind.PANEL
                     ? block.state().setValue(RadarPanelBlock.PROFILE, profile) : block.state();
-            var profiledCapture = new org.apache.commons.lang3.tuple.ImmutablePair<>(
+            var profiledCapture = new ImmutablePair<>(
                     new StructureBlockInfo(block.pos(), capturedState, block.nbt()), captured.getValue());
             addBlock(level, position, profiledCapture);
         }
@@ -146,8 +145,8 @@ public final class RadarPanelContraption extends BearingContraption {
                     && state.getValue(RadarPanelBlock.PROFILE) != RadarPanelBlock.PanelProfile.SURFACE) {
                 level.setBlock(worldPos, state.setValue(RadarPanelBlock.PROFILE,
                         RadarPanelBlock.PanelProfile.SURFACE),
-                        net.minecraft.world.level.block.Block.UPDATE_CLIENTS
-                                | net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS);
+                        Block.UPDATE_CLIENTS
+                                | Block.UPDATE_NEIGHBORS);
             }
         }
     }

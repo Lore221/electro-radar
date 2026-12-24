@@ -1,11 +1,12 @@
 package com.electroradar.radar.bearing;
 
-import java.util.UUID;
 import com.electroradar.radar.simple.RadarRotation;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import org.slf4j.LoggerFactory;
 
 /** The only assembly adapter that mutates Minecraft/Create state. */
 final class BearingWorld implements BearingAssembly.Port {
@@ -47,7 +48,7 @@ final class BearingWorld implements BearingAssembly.Port {
                 antenna.checkpointRemainingSource(level, owner.getBlockPos());
                 if (!AntennaContraption.restore(entity, level, owner.getBlockPos())) return entity.getUUID();
             }
-            org.slf4j.LoggerFactory.getLogger(BearingWorld.class).warn("Antenna capture rolled back at {}", owner.getBlockPos(), failure);
+            LoggerFactory.getLogger(BearingWorld.class).warn("Antenna capture rolled back at {}", owner.getBlockPos(), failure);
             return null;
         }
     }

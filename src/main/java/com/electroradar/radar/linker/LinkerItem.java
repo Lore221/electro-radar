@@ -1,9 +1,17 @@
 package com.electroradar.radar.linker;
 
+import com.electroradar.radar.alarm.ShellAlarmBlockEntity;
+import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkItemBinding;
+import com.electroradar.radar.network.NetworkKind;
+import com.electroradar.radar.network.NetworkLinkTarget;
+import com.electroradar.radar.network.NetworkOutlineActivatingItem;
+import com.electroradar.radar.network.RadarNetworkManager;
 import java.util.List;
-
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -11,17 +19,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
-import com.electroradar.radar.alarm.ShellAlarmBlockEntity;
-import com.electroradar.radar.network.NetworkKind;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-
-import com.electroradar.radar.network.NetworkId;
-import com.electroradar.radar.network.NetworkItemBinding;
-import com.electroradar.radar.network.NetworkLinkTarget;
-import com.electroradar.radar.network.NetworkOutlineActivatingItem;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * Копирует и применяет NetworkId по правилам Power Radar: ПКМ — копирование/подключение,
@@ -80,9 +81,9 @@ public final class LinkerItem extends Item implements NetworkOutlineActivatingIt
         NetworkId selected = NetworkItemBinding.read(stack);
         NetworkId current = target.networkIdForLinking();
         NetworkKind kind = target.networkKindForLinking();
-        if (current != null && target instanceof net.minecraft.world.level.block.entity.BlockEntity block
-                && block.getLevel() instanceof net.minecraft.server.level.ServerLevel world)
-            kind = com.electroradar.radar.network.RadarNetworkManager.forServer(world.getServer()).networkKind(current).orElse(kind);
+        if (current != null && target instanceof BlockEntity block
+                && block.getLevel() instanceof ServerLevel world)
+            kind = RadarNetworkManager.forServer(world.getServer()).networkKind(current).orElse(kind);
         if (selected != null && !target.acceptsNetworkKind(NetworkItemBinding.kind(stack))) {
             // Returning to the radar port on the same Alarm also switches the copied selection.
             if (target instanceof ShellAlarmBlockEntity && current != null) {

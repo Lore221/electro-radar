@@ -2,6 +2,8 @@ package com.electroradar.cannon.controller;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,7 @@ class CbcInterceptFuzeContractTest {
                 .contains("removeNextTick:Z"));
         try (var input = getClass().getResourceAsStream("/electroradar.cbc-control.mixins.json")) {
             assertNotNull(input);
-            String config = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String config = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(config.contains("FlakProjectileAccess"));
             assertTrue(config.contains("CannonProjectileAccess"));
         }

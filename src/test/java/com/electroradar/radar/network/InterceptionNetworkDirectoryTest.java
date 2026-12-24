@@ -1,12 +1,15 @@
 package com.electroradar.radar.network;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.Level;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class InterceptionNetworkDirectoryTest {
     private static EndpointKey.Static endpoint(int x) {
@@ -19,8 +22,8 @@ class InterceptionNetworkDirectoryTest {
         directory.registerOwner(a, endpoint(1)); directory.registerOwner(b, endpoint(2));
         directory.connect(endpoint(3), a);
         assertEquals(endpoint(1), directory.owner(a));
-        assertEquals(java.util.Set.of(endpoint(1), endpoint(3)), java.util.Set.copyOf(directory.members(a)));
-        assertEquals(java.util.List.of(endpoint(2)), directory.members(b));
+        assertEquals(Set.of(endpoint(1), endpoint(3)), Set.copyOf(directory.members(a)));
+        assertEquals(List.of(endpoint(2)), directory.members(b));
         directory.connect(endpoint(3), b);
         assertFalse(directory.members(a).contains(endpoint(3)));
     }
@@ -40,6 +43,6 @@ class InterceptionNetworkDirectoryTest {
         directory.removeOwner(network, endpoint(1));
         assertNull(directory.owner(network)); assertTrue(directory.members(network).isEmpty());
         directory.registerOwner(network, endpoint(1));
-        assertEquals(java.util.List.of(endpoint(1)), directory.members(network));
+        assertEquals(List.of(endpoint(1)), directory.members(network));
     }
 }

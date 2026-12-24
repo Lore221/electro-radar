@@ -2,6 +2,8 @@ package com.electroradar.cannon.diagnostics;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -32,7 +34,7 @@ class CbcDiagnosticHooksTest {
         assertTrue(calls.contains("onHitEntity(Lnet/minecraft/world/entity/Entity;Lrbasamoyai/createbigcannons/munitions/ProjectileContext;)Z"));
         try (var input = getClass().getResourceAsStream("/electroradar.mixins.json")) {
             assertNotNull(input);
-            assertTrue(new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("CannonDiagnosticsMixinPlugin"));
+            assertTrue(new String(input.readAllBytes(), StandardCharsets.UTF_8).contains("CannonDiagnosticsMixinPlugin"));
         }
     }
 }

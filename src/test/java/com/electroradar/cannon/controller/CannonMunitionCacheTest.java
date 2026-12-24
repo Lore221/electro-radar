@@ -5,10 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.Test;
 import com.electroradar.cannon.ballistics.ProjectileProfile;
 import com.electroradar.cannon.mount.CannonMunition;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.Test;
 
 class CannonMunitionCacheTest {
     private static CannonMunition round(double speed) {
@@ -33,7 +34,7 @@ class CannonMunitionCacheTest {
         var cache = new CannonMunitionCache();
         Object cannon = new Object();
         var reads = new AtomicInteger();
-        java.util.function.Supplier<CannonMunition> reader = () -> round(reads.incrementAndGet());
+        Supplier<CannonMunition> reader = () -> round(reads.incrementAndGet());
         cache.read(cannon, 2, 100, false, reader);
         cache.read(cannon, 2, 119, false, reader);
         assertEquals(1, reads.get());

@@ -1,24 +1,28 @@
 package com.electroradar.radar.network;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import io.netty.buffer.Unpooled;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
 
 class NetworkBindingPersistenceTest {
     @BeforeAll static void bootstrap() {
-        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
     }
     @Test void interceptionBindingSurvivesSavingAndClearPreservesOtherItemData() {
@@ -53,7 +57,7 @@ class NetworkBindingPersistenceTest {
     }
     @Test void outlineWireRoundTripRetainsNetworkDomain() {
         var payload = new NetworkOutlinePayload(ResourceLocation.parse("minecraft:overworld"), NetworkId.create(),
-                5, java.util.List.of(), false, NetworkKind.INTERCEPTION);
+                5, List.of(), false, NetworkKind.INTERCEPTION);
         var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
         try {

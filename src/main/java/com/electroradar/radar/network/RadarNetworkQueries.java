@@ -1,5 +1,13 @@
 package com.electroradar.radar.network;
 
+import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
+import com.electroradar.radar.network.RadarNetworkState.NetworkRuntime;
+import com.electroradar.radar.network.RadarNetworkState.RadarState;
+import com.electroradar.radar.network.RadarNetworkState.Registration;
+import com.electroradar.radar.network.RadarNetworkState.SectorConfirmation;
+import com.electroradar.radar.network.RadarNetworkState.SourceLink;
+import com.electroradar.radar.network.RadarNetworkState.TargetEntry;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -9,15 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-
-import com.electroradar.radar.RadarDiagnostics;
-import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
-import com.electroradar.radar.network.RadarNetworkState.NetworkRuntime;
-import com.electroradar.radar.network.RadarNetworkState.RadarState;
-import com.electroradar.radar.network.RadarNetworkState.Registration;
-import com.electroradar.radar.network.RadarNetworkState.SectorConfirmation;
-import com.electroradar.radar.network.RadarNetworkState.SourceLink;
-import com.electroradar.radar.network.RadarNetworkState.TargetEntry;
+import java.util.function.Supplier;
 
 /** Раздельные запросы опубликованных идентичностей и разрешённых сведений о целях. */
 final class RadarNetworkQueries {
@@ -280,7 +280,7 @@ final class RadarNetworkQueries {
 
     private static void logQuery(String event, NetworkId networkId, EndpointKey consumer,
                                  long contentVersion, long serverTick,
-                                 java.util.function.Supplier<String> details) {
+                                 Supplier<String> details) {
         if (RadarDiagnostics.queryDiagnosticsEnabled()) {
             RadarDiagnostics.log(event, networkId, consumer, contentVersion, serverTick, details.get());
         }

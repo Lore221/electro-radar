@@ -1,9 +1,8 @@
 package com.electroradar.radar.controller;
 
-import java.util.function.Predicate;
-
+import com.electroradar.radar.bearing.AntennaContraption;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
-
+import java.util.function.Predicate;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -40,6 +39,6 @@ public final class RadarTargetFilter {
         }
         return !(entity instanceof AbstractContraptionEntity contraption
                 && (contraption.getContraption() instanceof RadarPanelContraption
-                        || contraption.getContraption() instanceof com.electroradar.radar.bearing.AntennaContraption));
+                        || contraption.getContraption() instanceof AntennaContraption));
     }
 }

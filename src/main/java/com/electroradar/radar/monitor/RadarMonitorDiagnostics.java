@@ -1,16 +1,15 @@
 package com.electroradar.radar.monitor;
 
-import java.util.UUID;
-
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-
 import com.electroradar.radar.RadarDiagnostics;
 import com.electroradar.radar.network.EndpointKey;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.visual.RadarVisualProfile;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Формирует события жизненного цикла монитора и передаёт их в общий журнал радара.
@@ -110,7 +109,7 @@ public final class RadarMonitorDiagnostics {
 
     /** Новая геометрия пишется один раз при изменении списка профилей, а не каждый опрос. */
     static void visualGeometryChanged(ServerLevel level, RadarDisplayBlockEntity display,
-                                      java.util.List<RadarVisualProfile> profiles) {
+                                      List<RadarVisualProfile> profiles) {
         if (!RadarDiagnostics.enabled()) return;
         int sectors = profiles.stream().mapToInt(RadarVisualProfile::sectorCount).sum();
         int triangles = profiles.stream().mapToInt(profile -> profile.coverage().sectors().stream()

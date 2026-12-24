@@ -1,31 +1,36 @@
 package com.electroradar.compat.sable;
 
+import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.network.EndpointKey;
+import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.spatial.*;
 import com.electroradar.radar.spatial.StructureBody;
-
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import com.electroradar.radar.network.EndpointKey;
-import com.electroradar.radar.spatial.*;
-import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
-import dev.ryanhcode.sable.companion.math.Pose3dc;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Sable 2.0.6 API adapter; this class is resolved only when Sable is installed. */
 public final class SableSpatialBackend extends WorldSpatialBackend {
     private boolean phaseOpen;
     private final Map<UUID, Long> retryAfter = new HashMap<>();
-    private final java.util.Set<UUID> failed = new java.util.HashSet<>();
+    private final Set<UUID> failed = new HashSet<>();
     private final SableStructureReader structureReader = new SableStructureReader();
     private final Map<ServerLevel, Map<UUID, StructureBody>> bodies = new IdentityHashMap<>();
     private final Map<Level, Map<UUID, SpatialTransform>> phaseFrames = new IdentityHashMap<>();
@@ -33,7 +38,7 @@ public final class SableSpatialBackend extends WorldSpatialBackend {
     @Override public void beginPhase(MinecraftServer server) {
         phaseOpen = true;
         phaseFrames.clear(); bodies.clear(); structureReader.beginPhase();
-        java.util.Set<UUID> liveIds = new java.util.HashSet<>();
+        Set<UUID> liveIds = new HashSet<>();
         for (ServerLevel level : server.getAllLevels()) {
             SubLevelContainer container = SubLevelContainer.getContainer(level);
             if (container == null) continue;
@@ -62,7 +67,7 @@ public final class SableSpatialBackend extends WorldSpatialBackend {
     @Override public List<StructureContact> structureContacts(ServerLevel level) {
         var container=SubLevelContainer.getContainer(level);
         if (container==null) return List.of();
-        var result=new java.util.ArrayList<StructureContact>();
+        var result=new ArrayList<StructureContact>();
         for(var sub:container.getAllSubLevels()) structureContact(level,sub.getUniqueId()).ifPresent(result::add);
         return List.copyOf(result);
     }
@@ -72,24 +77,24 @@ public final class SableSpatialBackend extends WorldSpatialBackend {
         var sub=container==null ? null : container.getSubLevel(id);
         if(sub==null || sub.isRemoved()) return Optional.empty();
         var box=sub.boundingBox();
-        var bounds=new net.minecraft.world.phys.AABB(box.minX(),box.minY(),box.minZ(),box.maxX(),box.maxY(),box.maxZ());
+        var bounds=new AABB(box.minX(),box.minY(),box.minZ(),box.maxX(),box.maxY(),box.maxZ());
         if (!Double.isFinite(box.minX()) || !Double.isFinite(box.minY()) || !Double.isFinite(box.minZ())
                 || !Double.isFinite(box.maxX()) || !Double.isFinite(box.maxY()) || !Double.isFinite(box.maxZ())
                 || box.minX() >= box.maxX() || box.minY() >= box.maxY() || box.minZ() >= box.maxZ()) return Optional.empty();
-        var target=new com.electroradar.radar.network.TargetRef(level.dimension(),
-                com.electroradar.radar.network.TargetRef.SourceKind.MOVING_STRUCTURE,id);
+        var target=new TargetRef(level.dimension(),
+                TargetRef.SourceKind.MOVING_STRUCTURE,id);
         Vec3 velocity=sub instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel serverSub
                 ? new Vec3(serverSub.latestLinearVelocity.x,serverSub.latestLinearVelocity.y,serverSub.latestLinearVelocity.z).scale(0.05D)
                 : Vec3.ZERO;
         return Optional.of(new StructureContact(target,bounds,velocity));
     }
 
-    @Override public java.util.List<StructureBody> structures(ServerLevel level) {
+    @Override public List<StructureBody> structures(ServerLevel level) {
         var container = SubLevelContainer.getContainer(level);
-        if (container == null) return java.util.List.of();
-        java.util.List<StructureBody> result = new java.util.ArrayList<>();
+        if (container == null) return List.of();
+        List<StructureBody> result = new ArrayList<>();
         for (var sub : container.getAllSubLevels()) structure(level, sub.getUniqueId()).ifPresent(result::add);
-        return java.util.List.copyOf(result);
+        return List.copyOf(result);
     }
 
     @Override public Optional<StructureBody> structure(ServerLevel level, UUID id) {
@@ -110,7 +115,7 @@ public final class SableSpatialBackend extends WorldSpatialBackend {
             return Optional.of(body);
         } catch (RuntimeException failure) {
             cache.put(id, null); retryAfter.put(id, level.getGameTime() + 20);
-            if (failed.add(id)) com.electroradar.radar.RadarDiagnostics.logException("structure_geometry_unavailable",
+            if (failed.add(id)) RadarDiagnostics.logException("structure_geometry_unavailable",
                     null, null, null, level.getGameTime(), "structure=" + id + " retryTicks=20", failure);
             return Optional.empty();
         }

@@ -1,30 +1,27 @@
 package com.electroradar.client.monitor;
 
-import java.util.Optional;
-
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import org.joml.Matrix4f;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import com.electroradar.radar.monitor.MapFacing;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
-
 import com.electroradar.ElectroRadar;
 import com.electroradar.config.RadarClientConfig;
+import com.electroradar.radar.monitor.MapFacing;
 import com.electroradar.radar.monitor.MonitorSnapshotData;
 import com.electroradar.radar.monitor.RadarDisplayBlock;
 import com.electroradar.radar.monitor.RadarDisplayBlockEntity;
 import com.electroradar.radar.monitor.RadarDisplayProjector;
 import com.electroradar.radar.monitor.RadarDisplayStructureResolver;
 import com.electroradar.radar.monitor.network.MonitorSelectPayload;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Matrix4f;
 
 /**
  * Квадратный GUI одного физического дисплея.
@@ -249,7 +246,7 @@ public final class RadarMonitorScreen extends Screen {
         drawGrid(graphics);
         graphics.disableScissor();
         if (hovered.isPresent() && hovered.get().silhouette().detailLimited()) {
-            graphics.renderTooltip(font, net.minecraft.network.chat.Component.translatable("electroradar.monitor.silhouette_limited"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("electroradar.monitor.silhouette_limited"), mouseX, mouseY);
         }
         drawGridScaleOverlay(graphics);
         drawStatus(graphics);

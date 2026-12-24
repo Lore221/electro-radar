@@ -1,10 +1,10 @@
 package com.electroradar.radar.monitor;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
-
 import com.electroradar.radar.network.NetworkBoundBlockItem;
 import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkKind;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
  * Сетевой предмет монитора добавляет только создание идентичности физической панели.
@@ -16,9 +16,9 @@ public final class RadarDisplayItem extends NetworkBoundBlockItem {
     }
 
     /** Вызывается общим предметом только после успешной установки на сервере. */
-    @Override protected boolean acceptsBinding(com.electroradar.radar.network.NetworkKind kind) {
-        return kind == com.electroradar.radar.network.NetworkKind.RADAR
-                || kind == com.electroradar.radar.network.NetworkKind.SIMPLE_RADAR;
+    @Override protected boolean acceptsBinding(NetworkKind kind) {
+        return kind == NetworkKind.RADAR
+                || kind == NetworkKind.SIMPLE_RADAR;
     }
 
     @Override

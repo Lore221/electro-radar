@@ -1,17 +1,31 @@
 package com.electroradar.radar.alarm;
 
+import com.electroradar.cannon.ballistics.Vector3;
+import com.electroradar.cannon.mount.BigCannonShell;
+import com.electroradar.radar.network.ConsumerConnectionLifecycle;
+import com.electroradar.radar.network.EndpointKey;
+import com.electroradar.radar.network.InterceptionNetworks;
+import com.electroradar.radar.network.LiveResult;
+import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkKind;
+import com.electroradar.radar.network.NetworkLinkTarget;
+import com.electroradar.radar.network.RadarNetworkManager;
+import com.electroradar.radar.network.TargetAvailability;
+import com.electroradar.radar.network.TargetCategory;
+import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.network.TargetSources;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
-import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -20,22 +34,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import com.electroradar.radar.network.InterceptionNetworks;
-import com.electroradar.radar.network.EndpointKey;
-import com.electroradar.radar.network.TargetSources;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
-
-import com.electroradar.cannon.mount.BigCannonShell;
-import com.electroradar.radar.network.ConsumerConnectionLifecycle;
-import com.electroradar.radar.network.LiveResult;
-import com.electroradar.radar.network.NetworkId;
-import com.electroradar.radar.network.NetworkLinkTarget;
-import com.electroradar.radar.network.TargetAvailability;
-import com.electroradar.radar.network.TargetCategory;
-import com.electroradar.radar.network.TargetRef;
 
 public final class ShellAlarmBlockEntity extends SmartBlockEntity implements NetworkLinkTarget, IHaveGoggleInformation {
     private static final String NETWORK = "electroradar_network_id";
@@ -121,7 +123,7 @@ public final class ShellAlarmBlockEntity extends SmartBlockEntity implements Net
         }
         Vec3 center = box.getCenter();
         return volume.inflate(Math.max(box.getXsize(), box.getYsize()) / 2.0D)
-                .contains(new com.electroradar.cannon.ballistics.Vector3(center.x, center.y, center.z));
+                .contains(new Vector3(center.x, center.y, center.z));
     }
 
     static boolean validZone(ServerLevel level, ProtectionZone zone) {
@@ -230,14 +232,14 @@ public final class ShellAlarmBlockEntity extends SmartBlockEntity implements Net
         }
     }
 
-    @Override public boolean acceptsNetworkKind(com.electroradar.radar.network.NetworkKind kind) {
-        return kind == com.electroradar.radar.network.NetworkKind.RADAR;
+    @Override public boolean acceptsNetworkKind(NetworkKind kind) {
+        return kind == NetworkKind.RADAR;
     }
 
     @Override public NetworkId networkIdForLinking() { return networkId; }
     @Override public boolean reconfigureNetwork(NetworkId next) {
         if (next != null && level instanceof ServerLevel world
-                && com.electroradar.radar.network.RadarNetworkManager.forServer(world.getServer()).networkKind(next)
+                && RadarNetworkManager.forServer(world.getServer()).networkKind(next)
                     .filter(kind -> !acceptsNetworkKind(kind)).isPresent()) return false;
         if (Objects.equals(networkId, next)) return true;
         connection.close();
@@ -323,7 +325,7 @@ public final class ShellAlarmBlockEntity extends SmartBlockEntity implements Net
     @Override public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
         tooltip.add(Component.literal("    ").append(Component.translatable("block.electroradar.shell_alarm")));
         tooltip.add(Component.literal("    ").append(Component.translatable("message.electroradar.shell_alarm.status."
-                + status.name().toLowerCase(java.util.Locale.ROOT)).withStyle(status == Status.DANGER ? ChatFormatting.RED : ChatFormatting.GRAY)));
+                + status.name().toLowerCase(Locale.ROOT)).withStyle(status == Status.DANGER ? ChatFormatting.RED : ChatFormatting.GRAY)));
         tooltip.add(Component.literal("    ").append(Component.translatable("message.electroradar.shell_alarm.count", dangerousCount)));
         if (sneaking && diagnosticDisplay) tooltip.add(Component.literal("    ").append(Component.translatable(
                 "message.electroradar.shell_alarm.input_counts", shellCandidateCount, bigShellCount, supportedShellCount)

@@ -1,10 +1,18 @@
 package com.electroradar.radar.monitor;
 
+import com.electroradar.radar.monitor.network.MonitorSnapshotPayload;
+import com.electroradar.radar.network.ConsumerConnection;
+import com.electroradar.radar.network.LiveResult;
+import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.TargetRef;
+import com.electroradar.radar.network.TargetSnapshot;
+import com.electroradar.radar.network.TargetView;
+import com.electroradar.radar.spatial.Silhouette;
+import com.electroradar.radar.visual.RadarVisualProfile;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
@@ -13,15 +21,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-
-import com.electroradar.radar.network.ConsumerConnection;
-import com.electroradar.radar.network.LiveResult;
-import com.electroradar.radar.network.NetworkId;
-import com.electroradar.radar.network.TargetRef;
-import com.electroradar.radar.network.TargetSnapshot;
-import com.electroradar.radar.network.TargetView;
-import com.electroradar.radar.visual.RadarVisualProfile;
-import com.electroradar.radar.monitor.network.MonitorSnapshotPayload;
 
 /**
  * Reuses the immutable monitor view shared by connections to one network and dimension.
@@ -86,8 +85,8 @@ final class MonitorNetworkSnapshotCache {
         Vec3 position = live.position().orElseThrow();
         EntityType<?> type = live.entityType().orElse(null);
         return new MonitorTargetData(target, live.observing(), true, position.x, position.y, position.z,
-                type == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), live.freezeTick(), live.fadeDurationTicks(), com.electroradar.radar.spatial.Silhouette.EMPTY,
-                false,live.pointAnchor());
+                type == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(),
+                live.freezeTick(), live.fadeDurationTicks(), Silhouette.EMPTY, false, live.pointAnchor());
     }
 
     record Snapshot(long contentVersion, List<MonitorTargetData> targets,

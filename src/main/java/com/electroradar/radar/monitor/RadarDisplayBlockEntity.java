@@ -1,15 +1,23 @@
 package com.electroradar.radar.monitor;
 
+import com.electroradar.radar.network.ConsumerConnection;
+import com.electroradar.radar.network.EndpointKey;
+import com.electroradar.radar.network.EndpointRole;
+import com.electroradar.radar.network.NetworkId;
+import com.electroradar.radar.network.NetworkLinkTarget;
+import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.spatial.HorizontalCourse;
 import com.electroradar.radar.spatial.InstrumentTransferScope;
 import com.electroradar.radar.spatial.Placement;
 import com.electroradar.radar.spatial.RadarSpatial;
 import com.electroradar.radar.spatial.SpatialTransform;
-
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -22,13 +30,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-
-import com.electroradar.radar.network.ConsumerConnection;
-import com.electroradar.radar.network.EndpointKey;
-import com.electroradar.radar.network.EndpointRole;
-import com.electroradar.radar.network.NetworkId;
-import com.electroradar.radar.network.NetworkLinkTarget;
-import com.electroradar.radar.network.TargetRef;
 
 /**
  * Сохраняет идентичность одной панели, а у панели-корня дополнительно владеет единственной
@@ -52,7 +53,7 @@ public final class RadarDisplayBlockEntity extends BlockEntity implements Networ
     /** Не чаще одного ответа на запрос геометрии в секунду на игрока. */
     private static final long GEOMETRY_REQUEST_COOLDOWN_TICKS = 20L;
     /** Тик последнего обслуженного запроса геометрии по игроку; только runtime этой загрузки корня. */
-    private final java.util.Map<UUID, Long> geometryRequests = new java.util.HashMap<>();
+    private final Map<UUID, Long> geometryRequests = new HashMap<>();
 
     private UUID displayId;
     private BlockPos rootPosition;
@@ -197,7 +198,7 @@ public final class RadarDisplayBlockEntity extends BlockEntity implements Networ
         Vec3 center = Vec3.atCenterOf(rectangleOrigin()).add(
                 right.getStepX() * ((rectangleWidth() - 1) * 0.5D), (rectangleHeight() - 1) * 0.5D,
                 right.getStepZ() * ((rectangleWidth() - 1) * 0.5D));
-        var placement = level == null ? java.util.Optional.<Placement>empty()
+        var placement = level == null ? Optional.<Placement>empty()
                 : RadarSpatial.backend().renderPlacement(level, worldPosition, partialTick);
         var transform = placement.map(Placement::transform)
                 .orElse(SpatialTransform.IDENTITY);
@@ -244,7 +245,7 @@ public final class RadarDisplayBlockEntity extends BlockEntity implements Networ
         RadarDisplayBlockEntity root = loadedLinkTarget();
         if (root == null) return false;
         if (root != this) return root.reconfigureNetwork(replacement);
-        if (java.util.Objects.equals(networkId, replacement)) return true;
+        if (Objects.equals(networkId, replacement)) return true;
         if (!RadarDisplayAssembly.reconfigureNetwork(this, replacement)) return false;
         refreshAndBroadcast(false, null);
         return true;
@@ -600,7 +601,7 @@ public final class RadarDisplayBlockEntity extends BlockEntity implements Networ
                        BlockPos origin, int width, int height, long version,
                        boolean active, RadarDisplayFrameShape frame) {
         closeConnectionBeforeRootReassignment(root, "assembly_reconciliation");
-        boolean networkChanged = !java.util.Objects.equals(networkId, network);
+        boolean networkChanged = !Objects.equals(networkId, network);
         rootPosition = root.immutable();
         displayId = id;
         networkId = network;
@@ -715,19 +716,29 @@ public final class RadarDisplayBlockEntity extends BlockEntity implements Networ
         }
     }
 
-    public java.util.List<RadarDisplayBlockEntity> transferMembers() {
-        if (!(level instanceof ServerLevel serverLevel) || displayId == null) return java.util.List.of(this);
+    public List<RadarDisplayBlockEntity> transferMembers() {
+        if (!(level instanceof ServerLevel serverLevel) || displayId == null) return List.of(this);
         return RadarDisplayAssembly.collectMembers(serverLevel, displayId, rootPosition(),
                 getBlockState().getValue(RadarDisplayBlock.FACING));
     }
-    public void prepareForStructureTransfer() { closeConnection("structure_transfer"); }
+    public void prepareForStructureTransfer() {
+        closeConnection("structure_transfer");
+    }
+
     public void finishStructureTransfer(BlockPos root, UUID identity) {
         closeConnection("structure_transfer_complete");
-        rootPosition = root.immutable(); displayId = identity;
-        rectangleOrigin = null; rectangleWidth = 0; rectangleHeight = 0;
-        structureVersion++; loadId = UUID.randomUUID();
-        snapshots.resetForLoad(); geometryRequests.clear(); assemblyDirty = true;
-        setChanged(); syncClient();
+        rootPosition = root.immutable();
+        displayId = identity;
+        rectangleOrigin = null;
+        rectangleWidth = 0;
+        rectangleHeight = 0;
+        structureVersion++;
+        loadId = UUID.randomUUID();
+        snapshots.resetForLoad();
+        geometryRequests.clear();
+        assemblyDirty = true;
+        setChanged();
+        syncClient();
     }
 
     private void syncClient() {

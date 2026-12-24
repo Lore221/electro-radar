@@ -1,12 +1,15 @@
 package com.electroradar.radar.spatial;
 
-import net.minecraft.world.phys.Vec3;
-
-import java.util.Optional;
-import net.neoforged.fml.ModList;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
+import com.electroradar.compat.sable.SableSpatialBackend;
 import com.electroradar.radar.network.EndpointKey;
+import com.electroradar.radar.scan.ConvexRadarIntersection;
+import com.electroradar.radar.scan.RadarScanArea;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 
 /** The only optional-mod selection point used by ordinary radar and monitor code. */
 public final class RadarSpatial {
@@ -15,18 +18,18 @@ public final class RadarSpatial {
     private static SpatialBackend create() {
         if (!ModList.get().isLoaded("sable")) return new WorldSpatialBackend();
         // Class resolution happens only after the optional mod check.
-        return new com.electroradar.compat.sable.SableSpatialBackend();
+        return new SableSpatialBackend();
     }
-    public static Vec3 worldPosition(net.minecraft.world.entity.Entity entity) {
+    public static Vec3 worldPosition(Entity entity) {
         return placement(entity.level(), entity.blockPosition()).map(p -> p.transform().toWorld(entity.position()))
                 .orElse(entity.position());
     }
-    public static boolean hitboxInside(com.electroradar.radar.scan.RadarScanArea area,
-                                        net.minecraft.world.entity.Entity entity) {
+    public static boolean hitboxInside(RadarScanArea area,
+                                        Entity entity) {
         var placement = placement(entity.level(), entity.blockPosition());
         if (placement.isEmpty()) return false;
         if (placement.get().endpoint() instanceof EndpointKey.Static) return area.contains(entity);
-        return com.electroradar.radar.scan.ConvexRadarIntersection.intersects(area,
+        return ConvexRadarIntersection.intersects(area,
                 placement.get().transform().corners(entity.getBoundingBox()));
     }
     public static SpatialBackend backend() { return BACKEND; }

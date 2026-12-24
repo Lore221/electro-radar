@@ -1,13 +1,15 @@
 package com.electroradar.radar.spatial;
 
+import com.electroradar.radar.network.EndpointKey;
 import java.util.List;
 import java.util.Optional;
-import com.electroradar.radar.network.EndpointKey;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /** Integration interface. Implementations never force chunks or sub-levels to load. */
 public interface SpatialBackend {
@@ -22,16 +24,16 @@ public interface SpatialBackend {
     Optional<BlockPos> resolve(Level level, EndpointKey endpoint);
     List<ServerPlayer> watchers(ServerLevel level, BlockPos position);
     default List<StructureContact> structureContacts(ServerLevel level) { return List.of(); }
-    default Optional<StructureContact> structureContact(ServerLevel level,java.util.UUID id) {
+    default Optional<StructureContact> structureContact(ServerLevel level,UUID id) {
         return structureContacts(level).stream().filter(contact -> contact.target().id().equals(id)).findFirst();
     }
-    default java.util.List<StructureBody> structures(ServerLevel level) { return java.util.List.of(); }
-    default Optional<StructureBody> structure(ServerLevel level, java.util.UUID id) {
+    default List<StructureBody> structures(ServerLevel level) { return List.of(); }
+    default Optional<StructureBody> structure(ServerLevel level, UUID id) {
         return structures(level).stream().filter(body -> body.target().id().equals(id)).findFirst();
     }
     /** Линейная скорость пространства прибора в мире, блоков за тик; у обычного мира — ноль. */
-    default net.minecraft.world.phys.Vec3 linearVelocity(Level level, EndpointKey endpoint) {
-        return net.minecraft.world.phys.Vec3.ZERO;
+    default Vec3 linearVelocity(Level level, EndpointKey endpoint) {
+        return Vec3.ZERO;
     }
     default void invalidate(Level level, BlockPos position) { }
     default void beginPhase(MinecraftServer server) { }
