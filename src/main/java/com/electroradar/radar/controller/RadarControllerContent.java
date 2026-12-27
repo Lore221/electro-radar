@@ -5,6 +5,7 @@ import com.electroradar.cannon.controller.InterceptControllerContent;
 import com.electroradar.cannon.controller.TargetControllerContent;
 import com.electroradar.radar.alarm.ShellAlarmContent;
 import com.electroradar.radar.bearing.RadarBearingContent;
+import com.electroradar.radar.dock.LogicDockContent;
 import com.electroradar.radar.linker.LinkerContent;
 import com.electroradar.radar.monitor.RadarDisplayContent;
 import com.electroradar.radar.network.NetworkBoundBlockItem;
@@ -83,6 +84,10 @@ public final class RadarControllerContent {
                         output.accept(ShellAlarmContent.SHELL_ALARM_ITEM.get());
                         output.accept(ShellAlarmContent.ZONE_SELECTOR.get());
                         output.accept(LinkerContent.LINKER.get());
+                        output.accept(LogicDockContent.LOGIC_DOCK_ITEM.get());
+                        output.accept(LogicDockContent.TARGETING_CARD.get());
+                        output.accept(LogicDockContent.DISPLAY_CARD.get());
+                        output.accept(LogicDockContent.ALLOWLIST_CARD.get());
                     }).build());
 
     private RadarControllerContent() {

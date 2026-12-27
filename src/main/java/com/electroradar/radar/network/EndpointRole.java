@@ -4,7 +4,8 @@ package com.electroradar.radar.network;
 public enum EndpointRole {
     RADAR,
     CONSUMER,
-    MONITOR;
+    MONITOR,
+    DOCK;
 
     /** Возвращает, может ли роль запрашивать сведения о сети и наблюдениях. */
     public boolean canQueryNetwork() {

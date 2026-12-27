@@ -27,4 +27,9 @@ public interface NetworkLinkTarget {
      * Возвращает false без изменений, если не все необходимые части сборки загружены.
      */
     boolean reconfigureNetwork(NetworkId networkId);
+
+    /** Linker message suffix shown when {@link #reconfigureNetwork(NetworkId)} refuses the change. */
+    default String reconfigureFailureMessageKey() {
+        return null;
+    }
 }

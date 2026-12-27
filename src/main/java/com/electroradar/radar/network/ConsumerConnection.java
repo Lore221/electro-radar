@@ -8,6 +8,7 @@ import java.util.Collection;
 import net.minecraft.server.MinecraftServer;
 
 import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.dock.LogicDockPolicy;
 
 /**
  * Runtime-связь любого загруженного потребителя с радарной сетью.
@@ -159,6 +160,23 @@ public final class ConsumerConnection implements AutoCloseable {
             return new TargetSources(target, 0, List.of(), Optional.empty());
         }
         return manager.sourcesForTarget(endpoint, networkId, current, target);
+    }
+
+    /** Resolved Logic Dock policy of this network; {@link LogicDockPolicy#NONE} when no dock is active. */
+    public LogicDockPolicy logicDockPolicy() {
+        checkServerThread();
+        RegistrationToken current = currentToken();
+        if (current == null) return LogicDockPolicy.NONE;
+        return manager.logicDockPolicy(endpoint, networkId, current);
+    }
+
+    /** Whether the current Display Card policy makes this target visible to the consumer. */
+    public boolean isTargetVisible(TargetRef target) {
+        Objects.requireNonNull(target, "target");
+        checkServerThread();
+        RegistrationToken current = currentToken();
+        if (current == null) return false;
+        return manager.isTargetVisible(endpoint, networkId, current, target);
     }
 
     /** Возвращает ручной выбор сети, если регистрация всё ещё принадлежит этой загрузке. */

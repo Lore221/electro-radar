@@ -14,6 +14,8 @@ import com.electroradar.radar.controller.RadarControllerBlockEntity;
 import com.electroradar.radar.controller.RadarControllerContent;
 import com.electroradar.radar.controller.RadarPanelContraption;
 import com.electroradar.radar.controller.RadarPanelTiltPayloads;
+import com.electroradar.radar.dock.LogicDockContent;
+import com.electroradar.radar.dock.LogicDockPayloads;
 import com.electroradar.radar.linker.LinkerContent;
 import com.electroradar.radar.monitor.RadarDisplayContent;
 import com.electroradar.radar.monitor.network.MonitorPayloads;
@@ -41,6 +43,7 @@ public final class ElectroRadar {
         TargetControllerContent.register(modEventBus);
         InterceptControllerContent.register(modEventBus);
         ShellAlarmContent.register(modEventBus);
+        LogicDockContent.register(modEventBus);
         modContainer.registerConfig(ModConfig.Type.CLIENT, RadarClientConfig.SPEC,
                 "electroradar-client.toml");
         modContainer.registerConfig(ModConfig.Type.SERVER, RadarServerConfig.SPEC,
@@ -52,6 +55,7 @@ public final class ElectroRadar {
         modEventBus.addListener(RadarPanelTiltPayloads::register);
         modEventBus.addListener(ZoneResizePayload::register);
         modEventBus.addListener(ZoneSelectPayload::register);
+        modEventBus.addListener(LogicDockPayloads::register);
         NeoForge.EVENT_BUS.addListener(CannonDiagnostics::onJoin);
         NeoForge.EVENT_BUS.addListener(CannonDiagnostics::onLeave);
         NeoForge.EVENT_BUS.addListener(CannonDiagnostics::onServerStopped);

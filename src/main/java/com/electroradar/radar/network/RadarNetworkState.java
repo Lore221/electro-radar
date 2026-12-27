@@ -1,5 +1,6 @@
 package com.electroradar.radar.network;
 
+import com.electroradar.radar.dock.LogicDockPolicy;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -55,6 +56,9 @@ final class RadarNetworkState {
         final Map<TargetRef, LiveResult> ownStructures = new HashMap<>();
         NetworkPolicy policy;
         NetworkKind kind;
+        /** Resolved policy of the single Logic Dock bound to this network; NONE when absent. */
+        LogicDockPolicy dockPolicy = LogicDockPolicy.NONE;
+        EndpointKey dockEndpoint;
 
         void bindKind(NetworkKind requested) {
             if (requested == NetworkKind.INTERCEPTION || kind != null && kind != requested)

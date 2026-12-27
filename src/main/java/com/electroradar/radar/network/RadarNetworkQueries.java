@@ -1,6 +1,7 @@
 package com.electroradar.radar.network;
 
 import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.dock.LogicDockPolicy;
 import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
 import com.electroradar.radar.network.RadarNetworkState.NetworkRuntime;
 import com.electroradar.radar.network.RadarNetworkState.RadarState;
@@ -10,6 +11,7 @@ import com.electroradar.radar.network.RadarNetworkState.SourceLink;
 import com.electroradar.radar.network.RadarNetworkState.TargetEntry;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,11 @@ final class RadarNetworkQueries {
         Set<TargetRef> targets = new HashSet<>();
         for (AccessibleRadar radar : radars) targets.addAll(radar.state().detections.keySet());
         for (TargetRef target : network.ownStructures.keySet()) if (ownAccess(network, target, endpointIndex)) targets.add(target);
+        LogicDockPolicy policy = network.dockPolicy;
+        if (!policy.showsAllCategories()) {
+            targets.removeIf(target -> !target.dimension().equals(consumer.dimension())
+                    || !policy.displayAllows(targetCategories(network, target, radars, endpointIndex)));
+        }
         List<TargetRef> ordered = targets.stream().filter(target -> target.dimension().equals(consumer.dimension()))
                 .sorted(RadarNetworkState.TARGET_ORDER).toList();
         logQuery("target_identity_query", registration.networkId, consumer, network.contentVersion, serverTick,
@@ -93,6 +100,7 @@ final class RadarNetworkQueries {
         long contentVersion = network.contentVersion;
         List<AccessibleRadar> radars = accessibleRadars(consumer, registration, network, endpointIndex);
         Set<EndpointKey> accessible = accessibleEndpoints(radars);
+        LogicDockPolicy policy = network.dockPolicy;
         List<TargetRef> ordered = requestedTargets.stream().filter(Objects::nonNull)
                 .filter(target -> target.dimension().equals(consumer.dimension()))
                 .distinct().sorted(RadarNetworkState.TARGET_ORDER).toList();
@@ -105,9 +113,12 @@ final class RadarNetworkQueries {
             Optional<LiveResult> live = own == null ? latestAccessibleMeasurement(entry, accessible, category) : Optional.of(own);
             if (category != null && live.isEmpty()) continue;
             LiveResult result = live.orElseGet(() -> LiveResult.unavailable(0L, -1L, 0L));
+            Set<TargetCategory> categories = targetCategories(network, ref, radars, endpointIndex);
+            if (category == null && !policy.showsAllCategories() && !policy.displayAllows(categories)) continue;
             boolean observing = result.observing();
             TargetView view = new TargetView(ref, observing, result,
-                    () -> entry == null ? List.of() : accessibleSources(entry, accessible, category), own != null);
+                    () -> entry == null ? List.of() : accessibleSources(entry, accessible, category), own != null,
+                    categories);
             try {
                 results.add(Objects.requireNonNull(projection.project(view),
                         "TargetProjection must not return null"));
@@ -164,6 +175,31 @@ final class RadarNetworkQueries {
                 network == null ? 0 : network.contentVersion, serverTick,
                 () -> "accepted=true selected=" + selected.map(Object::toString).orElse("none"));
         return selected;
+    }
+
+    /** Display Card visibility check for one target, independent of Shell Alarm's category queries. */
+    static boolean isTargetVisible(EndpointKey consumer, Registration registration, TargetRef target,
+                                   Map<EndpointKey, Registration> endpointIndex,
+                                   Map<NetworkId, NetworkRuntime> networks) {
+        NetworkRuntime network = networks.get(registration.networkId);
+        if (network == null || !target.dimension().equals(consumer.dimension())) return false;
+        LogicDockPolicy policy = network.dockPolicy;
+        if (policy.showsAllCategories()) return true;
+        List<AccessibleRadar> radars = accessibleRadars(consumer, registration, network, endpointIndex);
+        return policy.displayAllows(targetCategories(network, target, radars, endpointIndex));
+    }
+
+    static Set<TargetCategory> targetCategories(NetworkRuntime network, TargetRef target,
+                                                List<AccessibleRadar> radars,
+                                                Map<EndpointKey, Registration> endpointIndex) {
+        EnumSet<TargetCategory> categories = EnumSet.noneOf(TargetCategory.class);
+        for (AccessibleRadar radar : radars) {
+            for (TargetCategory category : TargetCategory.values()) {
+                if (radar.state().categories.targets(category).contains(target)) categories.add(category);
+            }
+        }
+        if (ownAccess(network, target, endpointIndex)) categories.add(TargetCategory.MOVING_STRUCTURE);
+        return categories;
     }
 
     static List<AccessibleRadar> accessibleRadars(EndpointKey consumer, Registration consumerRegistration,

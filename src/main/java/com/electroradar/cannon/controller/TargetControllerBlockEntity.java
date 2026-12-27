@@ -10,23 +10,30 @@ import com.electroradar.cannon.mount.CannonKind;
 import com.electroradar.cannon.mount.CannonMunition;
 import com.electroradar.cannon.mount.MountedCannon;
 import com.electroradar.config.RadarServerConfig;
+import com.electroradar.radar.dock.LogicDockPolicy;
+import com.electroradar.radar.network.ConsumerConnection;
 import com.electroradar.radar.network.ConsumerConnectionLifecycle;
 import com.electroradar.radar.network.LiveResult;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.NetworkLinkTarget;
 import com.electroradar.radar.network.TargetAvailability;
+import com.electroradar.radar.network.TargetCategory;
 import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.network.TargetSources;
 import com.electroradar.radar.spatial.RadarSpatial;
+import com.electroradar.radar.spatial.StructureMeasurement;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -37,6 +44,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -80,6 +88,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
     private final StatusSync statusSync = new StatusSync();
     private TargetRef hintTarget;
     private OptionalInt hintTick = OptionalInt.empty();
+    private TargetRef autoTarget;
 
     private FireStatus status = FireStatus.NO_NETWORK;
 
@@ -138,14 +147,44 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
     private Outcome evaluate(ServerLevel level, MountedCannon cannon) {
         diagnosticPlan = null;
         connection.ensure(level, worldPosition, networkId);
-        Optional<TargetRef> selected = connection.current() == null ? Optional.empty() : connection.current().selectedTarget();
-        diagnostics.selection(level, worldPosition, selected.orElse(null));
-        if (connection.current() == null) return idle(FireStatus.NO_NETWORK, null);
-        if (selected.isEmpty()) return idle(FireStatus.NO_TARGET, null);
-        TargetRef target = selected.get();
-
-        if (cannon == null) return idle(FireStatus.NO_CANNON, null);
-        if (!cannon.controllable()) return idle(FireStatus.CANNON_BUSY, cannon.kind());
+        ConsumerConnection current = connection.current();
+        if (current == null) {
+            diagnostics.selection(level, worldPosition, null);
+            return idle(FireStatus.NO_NETWORK, null);
+        }
+        Optional<TargetRef> manual = current.selectedTarget();
+        TargetRef selected = manual.orElse(null);
+        if (selected != null && !current.isTargetVisible(selected)) {
+            diagnostics.selection(level, worldPosition, selected);
+            return idle(FireStatus.TARGET_UNSUPPORTED, cannon == null ? null : cannon.kind());
+        }
+        if (selected == null && !current.logicDockPolicy().enablesAutoTarget()) {
+            diagnostics.selection(level, worldPosition, null);
+            return idle(FireStatus.NO_TARGET, null);
+        }
+        if (cannon == null) {
+            diagnostics.selection(level, worldPosition, selected);
+            return idle(FireStatus.NO_CANNON, null);
+        }
+        if (!cannon.controllable()) {
+            diagnostics.selection(level, worldPosition, selected);
+            return idle(FireStatus.CANNON_BUSY, cannon.kind());
+        }
+        if (selected == null) {
+            CannonMunition autoReading = munition(level, cannon);
+            if (autoReading.status() != CannonMunition.Status.READY) {
+                diagnostics.selection(level, worldPosition, null);
+                return idle(autoReading.status() == CannonMunition.Status.NO_AMMUNITION
+                        ? FireStatus.NO_AMMUNITION : FireStatus.UNSUPPORTED_MUNITION, cannon.kind());
+            }
+            selected = selectAutoTarget(level, cannon, autoReading);
+            if (selected == null) {
+                diagnostics.selection(level, worldPosition, null);
+                return idle(FireStatus.NO_TARGET, cannon.kind());
+            }
+        }
+        final TargetRef target = selected;
+        diagnostics.selection(level, worldPosition, target);
 
         Optional<AimTarget> entity = trackedTarget(level, target);
         if (entity.isEmpty()) return idle(target.dimension().equals(level.dimension()) ? FireStatus.TARGET_LOST
@@ -244,6 +283,95 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
     }
 
     /**
+     * Автоцель выбирается среди видимых целей сети, разрешённых Targeting Card и Allowlist Card.
+     * Текущая автоцель удерживается, пока она допустима и достижима; иначе выбирается ближайшая
+     * к орудию цель с валидным решением наведения.
+     */
+    private TargetRef selectAutoTarget(ServerLevel level, MountedCannon cannon, CannonMunition reading) {
+        ConsumerConnection current = connection.current();
+        if (current == null) {
+            autoTarget = null;
+            return null;
+        }
+        LogicDockPolicy policy = current.logicDockPolicy();
+        List<AutoTargetCandidate> candidates = current.queryTargets(view -> new AutoTargetCandidate(
+                        view.target(), view.liveResult(), view.categories())).targets().stream()
+                .filter(candidate -> candidate.live().availability() == TargetAvailability.AVAILABLE)
+                .toList();
+        if (candidates.isEmpty()) {
+            autoTarget = null;
+            return null;
+        }
+        long gameTime = level.getGameTime();
+        MountFrame mount = MountFrame.of(level, cannon);
+        AimConstraints constraints = new AimConstraints(Math.max(-90.0D, cannon.minPitch()),
+                Math.min(90.0D, cannon.maxPitch()), cannon.kind().family(trajectoryMode.get().family()));
+        Vector3 pivot = mount.pivot();
+        Vec3 pivotPosition = cannon.pivot();
+        RadarServerConfig.TargetControllerParameters parameters = RadarServerConfig.snapshot().targetController();
+        double minimumDistance = cannon.kind() == CannonKind.AUTOCANNON
+                ? parameters.autocannonMinDistance() : parameters.bigCannonMinDistance();
+        List<FeasibleCandidate> feasible = new ArrayList<>();
+        TargetRef cached = autoTarget;
+        for (AutoTargetCandidate candidate : candidates) {
+            TargetRef ref = candidate.target();
+            if (!ref.dimension().equals(level.dimension())) continue;
+            boolean structure = ref.sourceKind() == TargetRef.SourceKind.MOVING_STRUCTURE;
+            String allowlistName = "";
+            if (structure) {
+                allowlistName = candidate.live().structure().map(StructureMeasurement::name).orElse("");
+            } else {
+                Entity entity = level.getEntity(ref.id());
+                if (entity instanceof Player player) allowlistName = player.getGameProfile().getName();
+            }
+            if (!policy.autoTargetAllowed(candidate.categories(), allowlistName, structure)) continue;
+            Optional<AimTarget> aim = trackedTarget(level, ref);
+            if (aim.isEmpty()) continue;
+            AABB bounds = aim.get().bounds();
+            double distance = bounds.getCenter().distanceTo(pivotPosition);
+            if (distance < minimumDistance) continue;
+            FeasibleCandidate entry = new FeasibleCandidate(ref, bounds, aim.get().velocity(), aim.get().onGround(),
+                    distance * distance);
+            if (cached != null && ref.equals(cached)) {
+                if (canPlan(level, cannon, reading, entry, mount, constraints, gameTime)) {
+                    autoTarget = ref;
+                    return ref;
+                }
+                continue;
+            }
+            feasible.add(entry);
+        }
+        feasible.sort(Comparator.comparingDouble(FeasibleCandidate::distanceSq));
+        for (FeasibleCandidate entry : feasible) {
+            if (canPlan(level, cannon, reading, entry, mount, constraints, gameTime)) {
+                autoTarget = entry.target();
+                return autoTarget;
+            }
+        }
+        autoTarget = null;
+        return null;
+    }
+
+    private boolean canPlan(ServerLevel level, MountedCannon cannon, CannonMunition reading,
+                            FeasibleCandidate entry, MountFrame mount, AimConstraints constraints, long gameTime) {
+        TargetTrack trial = new TargetTrack();
+        TargetTrack.Estimate estimate = trial.sample(entry.target(), gameTime,
+                vector(entry.bounds().getCenter()), vector(entry.velocity()), entry.onGround());
+        return planner.planMounted(reading.profile().orElseThrow(), vector(cannon.pivot()), mount.frame(),
+                level.getMinBuildHeight(), reading.reach(), constraints, estimate,
+                cannon.kind().launchDelayTicks(), OptionalInt.empty()).isPresent();
+    }
+
+    private record AutoTargetCandidate(TargetRef target, LiveResult live, Set<TargetCategory> categories) {
+        private AutoTargetCandidate {
+            categories = Set.copyOf(categories);
+        }
+    }
+
+    private record FeasibleCandidate(TargetRef target, AABB bounds, Vec3 velocity, boolean onGround,
+                                     double distanceSq) { }
+
+    /**
      * Цель, которую сеть разрешает обстреливать: доступный радар наблюдает её или помнит в пределах
      * своего цикла. Положение для наведения читается у живой сущности в этом измерении.
      */
@@ -292,6 +420,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
             track.reset();
             hintTarget = null;
             hintTick = OptionalInt.empty();
+            if (reason == FireStatus.NO_NETWORK) autoTarget = null;
         }
         return new Outcome(reason, kind, false, false);
     }
@@ -333,6 +462,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
         track.reset();
         hintTarget = null;
         hintTick = OptionalInt.empty();
+        autoTarget = null;
         setChanged();
         return true;
     }

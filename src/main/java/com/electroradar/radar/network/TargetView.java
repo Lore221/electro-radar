@@ -19,6 +19,7 @@ public final class TargetView {
     private final boolean observingNow;
     private final LiveResult liveResult;
     private final boolean registeredStructure;
+    private final Set<TargetCategory> categories;
     private Supplier<List<RadarSource>> sourcesFactory;
     private List<RadarSource> sources;
     private boolean active = true;
@@ -28,12 +29,14 @@ public final class TargetView {
             boolean observingNow,
             LiveResult liveResult,
             Supplier<List<RadarSource>> sourcesFactory,
-            boolean registeredStructure
+            boolean registeredStructure,
+            Set<TargetCategory> categories
     ) {
         this.target = Objects.requireNonNull(target, "target");
         this.observingNow = observingNow;
         this.liveResult = Objects.requireNonNull(liveResult, "liveResult");
         this.registeredStructure = registeredStructure;
+        this.categories = Set.copyOf(Objects.requireNonNull(categories, "categories"));
         this.sourcesFactory = Objects.requireNonNull(sourcesFactory, "sourcesFactory");
     }
 
@@ -75,6 +78,12 @@ public final class TargetView {
     public LiveResult liveResult() {
         ensureActive();
         return liveResult;
+    }
+
+    /** Категории цели, подтверждённые доступными радарами или собственной структурой сети. */
+    public Set<TargetCategory> categories() {
+        ensureActive();
+        return categories;
     }
 
     /**
