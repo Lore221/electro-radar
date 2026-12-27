@@ -2,6 +2,8 @@ package com.electroradar.radar.network;
 
 import com.electroradar.config.RadarServerConfig;
 import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.dock.LogicDockBindings;
+import com.electroradar.radar.dock.LogicDockPolicy;
 import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
 import com.electroradar.radar.network.RadarNetworkState.NetworkRuntime;
 import com.electroradar.radar.network.RadarNetworkState.RadarState;
@@ -143,6 +145,7 @@ public final class RadarNetworkManager {
         removePreviousRegistration(endpoint, changed);
         NetworkRuntime network = networks.computeIfAbsent(networkId, NetworkRuntime::new);
         network.policy = policy;
+        network.dockPolicy = LogicDockBindings.forServer(server).policy(networkId);
         network.bindKind(source.networkKind());
         RegistrationToken token = RegistrationToken.create();
         long participatesFromSlot = network.windowStarted() ? network.slotSerial + 1 : 0;
@@ -163,6 +166,7 @@ public final class RadarNetworkManager {
         Objects.requireNonNull(networkId, "networkId");
         Objects.requireNonNull(role, "role");
         if (role == EndpointRole.RADAR) throw new IllegalArgumentException("Use registerRadar for radar endpoints");
+        if (role == EndpointRole.DOCK) throw new IllegalArgumentException("Use registerDock for dock endpoints");
         Set<NetworkId> changed = new HashSet<>();
         removePreviousRegistration(endpoint, changed);
         RegistrationToken token = RegistrationToken.create();
@@ -172,6 +176,80 @@ public final class RadarNetworkManager {
         RadarDiagnostics.log("consumer_registered", networkId, null, null, serverTick,
                 () -> "endpoint=" + endpoint + " role=" + role + " token=" + token.value());
         return token;
+    }
+
+    /** Registers the single Logic Dock policy provider of a radar network. */
+    public RegistrationToken registerDock(EndpointKey endpoint, NetworkId networkId, LogicDockPolicy policy) {
+        checkActive();
+        Objects.requireNonNull(endpoint, "endpoint");
+        Objects.requireNonNull(networkId, "networkId");
+        Objects.requireNonNull(policy, "policy");
+        if (networkKind(networkId).filter(kind -> kind == NetworkKind.INTERCEPTION).isPresent()) {
+            throw new IllegalArgumentException("Logic Dock requires a radar network: " + networkId);
+        }
+        NetworkRuntime existing = networks.get(networkId);
+        if (existing != null && existing.kind == NetworkKind.INTERCEPTION) {
+            throw new IllegalArgumentException("Logic Dock requires a radar network: " + networkId);
+        }
+        if (existing != null && existing.dockEndpoint != null && !existing.dockEndpoint.equals(endpoint)) {
+            throw new IllegalStateException("Radar network already has a Logic Dock: " + networkId);
+        }
+        Set<NetworkId> changed = new HashSet<>();
+        removePreviousRegistration(endpoint, changed);
+        NetworkRuntime network = networks.computeIfAbsent(networkId, NetworkRuntime::new);
+        RegistrationToken token = RegistrationToken.create();
+        endpointIndex.put(endpoint, new Registration(networkId, EndpointRole.DOCK, token));
+        addNetworkEndpoint(networkId, endpoint);
+        network.dockPolicy = policy;
+        network.dockEndpoint = endpoint;
+        LogicDockBindings.forServer(server).updatePolicy(networkId, policy);
+        changed.add(networkId);
+        markChanged(changed);
+        RadarDiagnostics.log("logic_dock_registered", networkId, endpoint, null, serverTick,
+                () -> "token=" + token.value() + " policy=" + policy);
+        return token;
+    }
+
+    /** Replaces the resolved policy of the registered Logic Dock and invalidates cached views. */
+    public boolean updateDockPolicy(EndpointKey endpoint, NetworkId networkId, RegistrationToken token,
+                                    LogicDockPolicy policy) {
+        checkActive();
+        Objects.requireNonNull(policy, "policy");
+        Registration registration = matchingRegistration(endpoint, networkId, token, EndpointRole.DOCK);
+        if (registration == null) return false;
+        NetworkRuntime network = networks.get(networkId);
+        if (network == null) return false;
+        if (!network.dockPolicy.equals(policy)) {
+            network.dockPolicy = policy;
+            markChanged(Set.of(networkId));
+        }
+        LogicDockBindings.forServer(server).updatePolicy(networkId, policy);
+        return true;
+    }
+
+    /** Current Logic Dock policy of a consumer's network, or {@link LogicDockPolicy#NONE}. */
+    public LogicDockPolicy logicDockPolicy(EndpointKey consumer, NetworkId networkId, RegistrationToken token) {
+        checkActive();
+        Registration registration = queryRegistration(consumer, networkId, token, "logic_dock_policy");
+        if (registration == null) return LogicDockPolicy.NONE;
+        NetworkRuntime network = networks.get(networkId);
+        if (network == null) return LogicDockBindings.forServer(server).policy(networkId);
+        return network.dockPolicy;
+    }
+
+    public boolean isCurrentRegistration(EndpointKey endpoint, NetworkId networkId, RegistrationToken token) {
+        checkActive();
+        Registration registration = endpointIndex.get(endpoint);
+        return registration != null && registration.networkId.equals(networkId) && registration.token.equals(token);
+    }
+
+    public boolean isTargetVisible(EndpointKey consumer, NetworkId networkId, RegistrationToken token,
+                                   TargetRef target) {
+        checkActive();
+        Objects.requireNonNull(target, "target");
+        Registration registration = queryRegistration(consumer, networkId, token, "is_target_visible");
+        if (registration == null) return false;
+        return RadarNetworkQueries.isTargetVisible(consumer, registration, target, endpointIndex, networks);
     }
 
     private RadarNetworkKinds kinds() {
@@ -329,6 +407,7 @@ public final class RadarNetworkManager {
             List<AccessibleRadar> radars = RadarNetworkQueries.accessibleRadars(monitor, registration, network, endpointIndex);
             if (!(network.ownStructures.containsKey(target) && RadarNetworkQueries.ownAccess(network, target, endpointIndex))
                     && !RadarNetworkQueries.hasVisibleAccessibleMeasurement(radars, network.targets.get(target), serverTick)) return false;
+            if (!RadarNetworkQueries.isTargetVisible(monitor, registration, target, endpointIndex, networks)) return false;
         }
         if (network == null) return target == null;
         if (Objects.equals(network.selectedTarget, target)) return true;
@@ -954,6 +1033,10 @@ public final class RadarNetworkManager {
                 forgetAllConfirmations(network, endpoint, state, changedNetworks);
                 changedNetworks.add(network.id);
             }
+        }
+        if (network != null && registration.role == EndpointRole.DOCK) {
+            if (endpoint.equals(network.dockEndpoint)) network.dockEndpoint = null;
+            network.dockPolicy = LogicDockBindings.forServer(server).policy(registration.networkId);
         }
         // Потребители тоже меняют доступность, поэтому сеть получает новую версию в любом случае.
         changedNetworks.add(registration.networkId);

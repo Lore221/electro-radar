@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "BCB",
+    " D "
+  ],
+  "key": {
+    "A": {
+      "item": "create:brass_sheet"
+    },
+    "B": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "create:redstone_link"
+    },
+    "D": {
+      "item": "create:brass_casing"
+    }
+  },
+  "result": {
+    "id": "electroradar:logic_dock",
+    "count": 1
+  }
+}

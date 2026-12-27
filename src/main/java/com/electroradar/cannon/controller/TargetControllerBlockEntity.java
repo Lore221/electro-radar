@@ -10,23 +10,30 @@ import com.electroradar.cannon.mount.CannonKind;
 import com.electroradar.cannon.mount.CannonMunition;
 import com.electroradar.cannon.mount.MountedCannon;
 import com.electroradar.config.RadarServerConfig;
+import com.electroradar.radar.dock.LogicDockPolicy;
+import com.electroradar.radar.network.ConsumerConnection;
 import com.electroradar.radar.network.ConsumerConnectionLifecycle;
 import com.electroradar.radar.network.LiveResult;
 import com.electroradar.radar.network.NetworkId;
 import com.electroradar.radar.network.NetworkLinkTarget;
 import com.electroradar.radar.network.TargetAvailability;
+import com.electroradar.radar.network.TargetCategory;
 import com.electroradar.radar.network.TargetRef;
 import com.electroradar.radar.network.TargetSources;
 import com.electroradar.radar.spatial.RadarSpatial;
+import com.electroradar.radar.spatial.StructureMeasurement;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -37,6 +44,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -80,6 +88,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
     private final StatusSync statusSync = new StatusSync();
     private TargetRef hintTarget;
     private OptionalInt hintTick = OptionalInt.empty();
+    private final AutoTargetSelector<AutoTargetCandidate> autoSelector = new AutoTargetSelector<>();
 
     private FireStatus status = FireStatus.NO_NETWORK;
 
@@ -138,20 +147,76 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
     private Outcome evaluate(ServerLevel level, MountedCannon cannon) {
         diagnosticPlan = null;
         connection.ensure(level, worldPosition, networkId);
-        Optional<TargetRef> selected = connection.current() == null ? Optional.empty() : connection.current().selectedTarget();
-        diagnostics.selection(level, worldPosition, selected.orElse(null));
-        if (connection.current() == null) return idle(FireStatus.NO_NETWORK, null);
-        if (selected.isEmpty()) return idle(FireStatus.NO_TARGET, null);
-        TargetRef target = selected.get();
+        ConsumerConnection current = connection.current();
+        if (current == null) {
+            diagnostics.selection(level, worldPosition, null);
+            autoSelector.reset();
+            return idle(FireStatus.NO_NETWORK, null);
+        }
+        LogicDockPolicy policy = current.logicDockPolicy();
+        Optional<TargetRef> manualSelection = current.selectedTarget();
+        boolean manualVisible = manualSelection.map(current::isTargetVisible).orElse(false);
+        if (!policy.enablesAutoTarget()) autoSelector.reset();
 
-        if (cannon == null) return idle(FireStatus.NO_CANNON, null);
-        if (!cannon.controllable()) return idle(FireStatus.CANNON_BUSY, cannon.kind());
+        FireStatus manualProblem = null;
+        TargetRef selected = null;
+        Optional<AimTarget> selectedAim = Optional.empty();
+        boolean usingManual = false;
+        if (manualSelection.isPresent()) {
+            TargetRef manual = manualSelection.get();
+            if (!manualVisible) {
+                manualProblem = FireStatus.TARGET_UNSUPPORTED;
+            } else {
+                selectedAim = trackedTarget(level, manual);
+                if (selectedAim.isEmpty()) {
+                    manualProblem = manual.dimension().equals(level.dimension())
+                            ? FireStatus.TARGET_LOST : FireStatus.TARGET_UNSUPPORTED;
+                } else {
+                    selected = manual;
+                    usingManual = true;
+                }
+            }
+        }
+        if (selected == null && !policy.enablesAutoTarget()) {
+            diagnostics.selection(level, worldPosition, manualSelection.orElse(null));
+            return idle(manualProblem != null ? manualProblem
+                    : manualSelection.isPresent() ? FireStatus.TARGET_UNSUPPORTED : FireStatus.NO_TARGET,
+                    cannon == null ? null : cannon.kind());
+        }
+        if (cannon == null) {
+            diagnostics.selection(level, worldPosition, selected);
+            return idle(manualProblem != null ? manualProblem : FireStatus.NO_CANNON, null);
+        }
+        if (!cannon.controllable()) {
+            diagnostics.selection(level, worldPosition, selected);
+            return idle(FireStatus.CANNON_BUSY, cannon.kind());
+        }
+        CannonMunition reading = munition(level, cannon);
+        if (selected == null) {
+            if (reading.status() != CannonMunition.Status.READY) {
+                diagnostics.selection(level, worldPosition, null);
+                return idle(reading.status() == CannonMunition.Status.NO_AMMUNITION
+                        ? FireStatus.NO_AMMUNITION : FireStatus.UNSUPPORTED_MUNITION, cannon.kind());
+            }
+            selected = selectAutoTarget(level, cannon, reading, current, policy);
+            if (selected == null) {
+                diagnostics.selection(level, worldPosition, null);
+                return idle(manualProblem != null ? manualProblem : FireStatus.NO_TARGET, cannon.kind());
+            }
+            selectedAim = trackedTarget(level, selected);
+            if (selectedAim.isEmpty()) {
+                autoSelector.defer(selected, level.getGameTime(), AutoTargetSelector.BLOCKED_RETRY_TICKS);
+                diagnostics.selection(level, worldPosition, null);
+                return idle(manualProblem != null ? manualProblem : FireStatus.NO_TARGET, cannon.kind());
+            }
+        }
+        final TargetRef target = selected;
+        diagnostics.selection(level, worldPosition, target);
 
-        Optional<AimTarget> entity = trackedTarget(level, target);
+        Optional<AimTarget> entity = selectedAim;
         if (entity.isEmpty()) return idle(target.dimension().equals(level.dimension()) ? FireStatus.TARGET_LOST
                 : FireStatus.TARGET_UNSUPPORTED, cannon.kind());
 
-        CannonMunition reading = munition(level, cannon);
         if (reading.status() != CannonMunition.Status.READY) {
             return idle(reading.status() == CannonMunition.Status.NO_AMMUNITION
                     ? FireStatus.NO_AMMUNITION : FireStatus.UNSUPPORTED_MUNITION, cannon.kind());
@@ -171,6 +236,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
         hintTick = solution.map(fire -> OptionalInt.of(fire.tick())).orElse(OptionalInt.empty());
         if (solution.isEmpty()) {
             drive.stop();
+            if (!usingManual) autoSelector.defer(target, level.getGameTime(), AutoTargetSelector.BLOCKED_RETRY_TICKS);
             return new Outcome(FireStatus.TARGET_UNREACHABLE, cannon.kind(), false, false);
         }
 
@@ -225,6 +291,9 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
             if (checked.result().status() != TrajectoryTrace.Status.CLEAR) {
                 next = checked.result().status() == TrajectoryTrace.Status.BLOCKED
                         ? FireStatus.TRAJECTORY_BLOCKED : FireStatus.TRAJECTORY_UNLOADED;
+                if (!usingManual) {
+                    autoSelector.defer(target, level.getGameTime(), AutoTargetSelector.BLOCKED_RETRY_TICKS);
+                }
             }
             if (!checked.reused()) diagnostics.preflight(level, worldPosition, target.id(), checked.result());
         }
@@ -241,6 +310,115 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
         boolean held = next == FireStatus.READY || next == FireStatus.AIMING;
         return new Outcome(next, cannon.kind(), next == FireStatus.READY, held,
                 canAttempt && held ? cannon : null);
+    }
+
+    /**
+     * Автоцель выбирается среди видимых целей сети, разрешённых Targeting Card и Allowlist Card.
+     * Свои зарегистрированные структуры сети всегда исключаются. Удерживаемая цель проверяется
+     * точечным запросом без полного обхода сети; полный поиск ограничен интервалом и бюджетом проб,
+     * а заблокированные/недостижимые цели временно откладываются.
+     */
+    private TargetRef selectAutoTarget(ServerLevel level, MountedCannon cannon, CannonMunition reading,
+                                       ConsumerConnection currentConnection, LogicDockPolicy policy) {
+        long now = level.getGameTime();
+        MountFrame mount = MountFrame.of(level, cannon);
+        AimConstraints constraints = new AimConstraints(Math.max(-90.0D, cannon.minPitch()),
+                Math.min(90.0D, cannon.maxPitch()), cannon.kind().family(trajectoryMode.get().family()));
+        Vector3 launchPivot = vector(cannon.pivot());
+        Vec3 pivotPosition = cannon.pivot();
+        RadarServerConfig.TargetControllerParameters parameters = RadarServerConfig.snapshot().targetController();
+        double minimumDistance = cannon.kind() == CannonKind.AUTOCANNON
+                ? parameters.autocannonMinDistance() : parameters.bigCannonMinDistance();
+        Map<TargetRef, Optional<AimTarget>> aims = new HashMap<>();
+        AutoTargetSelector.Source<AutoTargetCandidate> source = new AutoTargetSelector.Source<>() {
+            @Override
+            public Optional<AutoTargetCandidate> current(TargetRef target) {
+                return currentConnection.queryTargetDetails(List.of(target), view -> new AutoTargetCandidate(
+                                view.target(), view.liveResult(), view.categories(),
+                                view.observingNow(), view.registeredStructure()))
+                        .targets().stream().findFirst();
+            }
+
+            @Override
+            public List<AutoTargetCandidate> search() {
+                return currentConnection.queryTargets(view -> new AutoTargetCandidate(
+                        view.target(), view.liveResult(), view.categories(),
+                        view.observingNow(), view.registeredStructure())).targets();
+            }
+        };
+        AutoTargetSelector.Rule<AutoTargetCandidate> rule = new AutoTargetSelector.Rule<>() {
+            @Override
+            public TargetRef target(AutoTargetCandidate candidate) {
+                return candidate.target();
+            }
+
+            @Override
+            public boolean available(AutoTargetCandidate candidate) {
+                return candidate.target().dimension().equals(level.dimension())
+                        && candidate.live().availability() == TargetAvailability.AVAILABLE;
+            }
+
+            @Override
+            public boolean capturable(AutoTargetCandidate candidate) {
+                // Первичный захват — только по свежему наблюдению; удерживаемая цель может
+                // продолжаться по серверной памяти (observingNow=false, но AVAILABLE).
+                return candidate.observingNow();
+            }
+
+            @Override
+            public boolean ownStructure(AutoTargetCandidate candidate) {
+                return candidate.registeredStructure();
+            }
+
+            @Override
+            public boolean allowed(AutoTargetCandidate candidate, LogicDockPolicy dockPolicy) {
+                TargetRef ref = candidate.target();
+                boolean structure = ref.sourceKind() == TargetRef.SourceKind.MOVING_STRUCTURE;
+                boolean anonymous = candidate.categories().isEmpty();
+                String name = "";
+                if (!anonymous && structure) {
+                    name = candidate.live().structure().map(StructureMeasurement::name).orElse("");
+                } else if (!anonymous) {
+                    Entity entity = level.getEntity(ref.id());
+                    if (entity instanceof Player player) name = player.getGameProfile().getName();
+                }
+                return dockPolicy.autoTargetAllowed(candidate.categories(), name, structure,
+                        structure && !anonymous ? ref.id() : null);
+            }
+
+            @Override
+            public double distanceSq(AutoTargetCandidate candidate) {
+                AimTarget aim = aim(candidate.target()).orElse(null);
+                return aim == null ? Double.MAX_VALUE : aim.bounds().getCenter().distanceToSqr(pivotPosition);
+            }
+
+            @Override
+            public boolean feasible(AutoTargetCandidate candidate, LogicDockPolicy dockPolicy) {
+                if (!candidate.target().dimension().equals(level.dimension())) return false;
+                AimTarget aim = aim(candidate.target()).orElse(null);
+                if (aim == null) return false;
+                AABB bounds = aim.bounds();
+                if (bounds.getCenter().distanceTo(pivotPosition) < minimumDistance) return false;
+                TargetTrack trial = new TargetTrack();
+                TargetTrack.Estimate estimate = trial.sample(candidate.target(), now,
+                        vector(bounds.getCenter()), vector(aim.velocity()), aim.onGround());
+                return planner.planMounted(reading.profile().orElseThrow(), launchPivot, mount.frame(),
+                        level.getMinBuildHeight(), reading.reach(), constraints, estimate,
+                        cannon.kind().launchDelayTicks(), OptionalInt.empty()).isPresent();
+            }
+
+            private Optional<AimTarget> aim(TargetRef ref) {
+                return aims.computeIfAbsent(ref, target -> trackedTarget(level, target));
+            }
+        };
+        return autoSelector.select(now, policy, source, rule);
+    }
+
+    private record AutoTargetCandidate(TargetRef target, LiveResult live, Set<TargetCategory> categories,
+                                       boolean observingNow, boolean registeredStructure) {
+        private AutoTargetCandidate {
+            categories = Set.copyOf(categories);
+        }
     }
 
     /**
@@ -292,6 +470,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
             track.reset();
             hintTarget = null;
             hintTick = OptionalInt.empty();
+            if (reason == FireStatus.NO_NETWORK) autoSelector.reset();
         }
         return new Outcome(reason, kind, false, false);
     }
@@ -333,6 +512,7 @@ public final class TargetControllerBlockEntity extends SmartBlockEntity
         track.reset();
         hintTarget = null;
         hintTick = OptionalInt.empty();
+        autoSelector.reset();
         setChanged();
         return true;
     }

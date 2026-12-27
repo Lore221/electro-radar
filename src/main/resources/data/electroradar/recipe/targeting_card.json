@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    " B ",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:red_dye"
+    },
+    "B": {
+      "item": "create:filter"
+    },
+    "C": {
+      "tag": "c:plates/gold"
+    }
+  },
+  "result": {
+    "id": "electroradar:targeting_card",
+    "count": 1
+  }
+}

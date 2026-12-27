@@ -101,8 +101,11 @@ public final class LinkerItem extends Item implements NetworkOutlineActivatingIt
             }
         } else if (selected.equals(current)) {
             message(player, kind == NetworkKind.INTERCEPTION ? "interception_already_connected" : "radar_already_connected");
+        } else if (target.reconfigureNetwork(selected)) {
+            message(player, kind == NetworkKind.INTERCEPTION ? "interception_applied" : "radar_applied");
         } else {
-            message(player, target.reconfigureNetwork(selected) ? (kind == NetworkKind.INTERCEPTION ? "interception_applied" : "radar_applied") : "unloaded");
+            String failure = target.reconfigureFailureMessageKey();
+            message(player, failure != null ? failure : "unloaded");
         }
     }
 

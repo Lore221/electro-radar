@@ -10,15 +10,17 @@ import java.util.function.Supplier;
  *
  * <p>Статус наблюдения вычисляется только по радарам, доступным текущему потребителю.
  * {@link #liveResult()} содержит последнее разрешённое измерение и явно отличает его от
- * текущего наблюдения и замороженной серверной памяти.
- * Источники материализуются лениво, чтобы проекция, которой нужен только {@link TargetRef},
- * не создавала списки {@link RadarSource}. После возврата из проекции представление закрывается.</p>
+ * текущего наблюдения и замороженной серверной памяти. Источники и категории материализуются
+ * лениво: монитору и запросам Shell Alarm категории не нужны. После возврата из проекции
+ * представление закрывается.</p>
  */
 public final class TargetView {
     private final TargetRef target;
     private final boolean observingNow;
     private final LiveResult liveResult;
     private final boolean registeredStructure;
+    private Supplier<Set<TargetCategory>> categoriesFactory;
+    private Set<TargetCategory> categories;
     private Supplier<List<RadarSource>> sourcesFactory;
     private List<RadarSource> sources;
     private boolean active = true;
@@ -28,12 +30,14 @@ public final class TargetView {
             boolean observingNow,
             LiveResult liveResult,
             Supplier<List<RadarSource>> sourcesFactory,
-            boolean registeredStructure
+            boolean registeredStructure,
+            Supplier<Set<TargetCategory>> categoriesFactory
     ) {
         this.target = Objects.requireNonNull(target, "target");
         this.observingNow = observingNow;
         this.liveResult = Objects.requireNonNull(liveResult, "liveResult");
         this.registeredStructure = registeredStructure;
+        this.categoriesFactory = Objects.requireNonNull(categoriesFactory, "categoriesFactory");
         this.sourcesFactory = Objects.requireNonNull(sourcesFactory, "sourcesFactory");
     }
 
@@ -77,6 +81,15 @@ public final class TargetView {
         return liveResult;
     }
 
+    /** Категории цели вычисляются только при первом обращении (например, автоцелью). */
+    public Set<TargetCategory> categories() {
+        ensureActive();
+        if (categories == null) {
+            categories = Set.copyOf(categoriesFactory.get());
+        }
+        return categories;
+    }
+
     /**
      * Возвращает подробные сведения только об источниках, доступных этой регистрации.
      * Список создаётся при первом обращении и неизменяем; если проекция не вызывает этот
@@ -93,6 +106,8 @@ public final class TargetView {
     /** Закрывает короткоживущее представление сразу после завершения проекции. */
     void expire() {
         active = false;
+        categories = null;
+        categoriesFactory = null;
         sources = null;
         sourcesFactory = null;
     }
