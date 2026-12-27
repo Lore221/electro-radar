@@ -1,40 +1,79 @@
 {
-  "textures": {
-    "metal": "minecraft:block/iron_block",
-    "particle": "minecraft:block/iron_block"
-  },
-  "elements": [
-    {
-      "from": [
-        1,
-        0,
-        7
-      ],
-      "to": [
-        15,
-        16,
-        9
-      ],
-      "faces": {
-        "down": {
-          "texture": "#metal"
-        },
-        "up": {
-          "texture": "#metal"
-        },
-        "north": {
-          "texture": "#metal"
-        },
-        "south": {
-          "texture": "#metal"
-        },
-        "east": {
-          "texture": "#metal"
-        },
-        "west": {
-          "texture": "#metal"
-        }
-      }
-    }
-  ]
+	"format_version": "26.3",
+	"credit": "Made with Blockbench",
+	"textures": {
+		"particle": "block/iron_block"
+	},
+	"elements": [
+		{
+			"from": [7, 0, 7],
+			"to": [9, 18, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 0, 7]},
+			"color": 4,
+			"faces": {
+				"north": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"east": {"uv": [8, 0, 10, 16], "texture": "#missing"},
+				"south": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"west": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"up": {"uv": [0, 0, 2, 2], "texture": "#missing"},
+				"down": {"uv": [0, 8, 2, 10], "texture": "#missing"}
+			}
+		},
+		{
+			"from": [4, 5, 7.5],
+			"to": [12, 6, 8.5],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5, 5, 7.5]},
+			"color": 1,
+			"faces": {
+				"north": {"uv": [0, 1, 8, 2], "texture": "#missing"},
+				"east": {"uv": [1, 1, 2, 2], "texture": "#missing"},
+				"south": {"uv": [0, 1, 8, 2], "texture": "#missing"},
+				"west": {"uv": [0, 1, 1, 2], "texture": "#missing"},
+				"up": {"uv": [0, 0, 8, 1], "texture": "#missing"},
+				"down": {"uv": [0, 1, 8, 2], "texture": "#missing"}
+			}
+		},
+		{
+			"from": [4, 13, 7.5],
+			"to": [12, 14, 8.5],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5, 13, 7.5]},
+			"color": 1,
+			"faces": {
+				"north": {"uv": [0, 1, 8, 2], "texture": "#missing"},
+				"east": {"uv": [1, 1, 2, 2], "texture": "#missing"},
+				"south": {"uv": [0, 1, 8, 2], "texture": "#missing"},
+				"west": {"uv": [0, 1, 1, 2], "texture": "#missing"},
+				"up": {"uv": [0, 0, 8, 1], "texture": "#missing"},
+				"down": {"uv": [0, 1, 8, 2], "texture": "#missing"}
+			}
+		},
+		{
+			"from": [-12, 1, 7],
+			"to": [4, 17, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [2, 2, 7]},
+			"color": 1,
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#missing"},
+				"east": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#missing"},
+				"west": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"up": {"uv": [0, 0, 16, 2], "texture": "#missing"},
+				"down": {"uv": [0, 0, 16, 2], "texture": "#missing"}
+			}
+		},
+		{
+			"from": [12, 1, 7],
+			"to": [28, 17, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [26, 2, 7]},
+			"color": 1,
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#missing"},
+				"east": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#missing"},
+				"west": {"uv": [0, 0, 2, 16], "texture": "#missing"},
+				"up": {"uv": [0, 0, 16, 2], "texture": "#missing"},
+				"down": {"uv": [0, 0, 16, 2], "texture": "#missing"}
+			}
+		}
+	]
 }
