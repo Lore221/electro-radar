@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Client-side registration for Logic Dock rendering and filter-card screens. */
+/** Клиентская регистрация рендера Logic Dock и экранов карт фильтрации. */
 @EventBusSubscriber(modid = ElectroRadar.MOD_ID, value = Dist.CLIENT)
 public final class LogicDockClientEvents {
     private LogicDockClientEvents() {

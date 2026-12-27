@@ -7,7 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-/** Three fixed card slots of a Logic Dock: targeting, display and allowlist. */
+/** Три фиксированных слота карт Logic Dock: наведение, отображение и допуск. */
 public final class LogicDockCardInventory {
     public static final int SLOT_COUNT = 3;
     public static final int TARGETING_SLOT = 0;
@@ -24,10 +24,9 @@ public final class LogicDockCardInventory {
         return true;
     }
 
+    /** Извлекает карту только из указанного занятого слота; пустой/боковой клик ничего не меняет. */
     public ItemStack extract(int requestedSlot) {
-        int slot = validSlot(requestedSlot) && !this.cards[requestedSlot].isEmpty()
-                ? requestedSlot : firstOccupiedSlot();
-        return slot < 0 ? ItemStack.EMPTY : removeExact(slot);
+        return removeExact(requestedSlot);
     }
 
     public ItemStack removeExact(int slot) {
@@ -92,14 +91,11 @@ public final class LogicDockCardInventory {
     }
 
     public static int slot(RadarFilterCardItem.Kind kind) {
-        return kind.ordinal();
-    }
-
-    private int firstOccupiedSlot() {
-        for (int slot = 0; slot < this.cards.length; slot++) {
-            if (!this.cards[slot].isEmpty()) return slot;
-        }
-        return -1;
+        return switch (kind) {
+            case TARGETING -> TARGETING_SLOT;
+            case DISPLAY -> DISPLAY_SLOT;
+            case ALLOWLIST -> ALLOWLIST_SLOT;
+        };
     }
 
     private static boolean validSlot(int slot) {

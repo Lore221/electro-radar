@@ -14,12 +14,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Configuration screen for Targeting and Display cards: category toggles and whitelist/blacklist mode. */
+/** Экран настройки карт наведения и отображения: категории и режим белого/чёрного списка. */
 public final class CategoryCardScreen extends Screen {
-    private static final int PANEL_WIDTH = 320;
+    private static final int MAX_PANEL_WIDTH = 320;
     private final CardOpenPayload snapshot;
     private final List<TargetCategory> categories;
     private final List<Button> categoryButtons = new ArrayList<>();
+    private int panelWidth;
     private int mask;
     private boolean whitelist;
     private boolean stateSaved;
@@ -47,19 +48,24 @@ public final class CategoryCardScreen extends Screen {
     protected void init() {
         int rows = (this.categories.size() + 1) / 2;
         this.panelHeight = 126 + rows * 24;
-        this.left = (this.width - PANEL_WIDTH) / 2;
+        this.panelWidth = Math.min(MAX_PANEL_WIDTH, Math.max(220, this.width - 16));
+        this.left = (this.width - this.panelWidth) / 2;
         this.top = Math.max(8, (this.height - this.panelHeight) / 2);
+        int gap = 8;
+        int modeWidth = (this.panelWidth - 32 - gap) / 2;
         this.blacklistButton = Button.builder(Component.empty(), button -> {
             this.whitelist = false;
             refreshLabels();
-        }).bounds(this.left + 16, this.top + 26, 138, 20).build();
+        }).bounds(this.left + 16, this.top + 26, modeWidth, 20).build();
         this.whitelistButton = Button.builder(Component.empty(), button -> {
             this.whitelist = true;
             refreshLabels();
-        }).bounds(this.left + 166, this.top + 26, 138, 20).build();
+        }).bounds(this.left + 16 + modeWidth + gap, this.top + 26, modeWidth, 20).build();
         addRenderableWidget(this.blacklistButton);
         addRenderableWidget(this.whitelistButton);
         this.categoryButtons.clear();
+        int columnGap = Math.min(8, Math.max(0, this.panelWidth - 32 - 2 * 142));
+        int columnWidth = Math.max(60, (this.panelWidth - 32 - columnGap) / 2);
         for (int i = 0; i < this.categories.size(); i++) {
             TargetCategory category = this.categories.get(i);
             int column = i % 2;
@@ -67,12 +73,18 @@ public final class CategoryCardScreen extends Screen {
             Button button = Button.builder(Component.empty(), pressed -> {
                 this.mask ^= TargetCategoryMask.bit(category);
                 refreshLabels();
-            }).bounds(this.left + 16 + column * 150, this.top + 56 + row * 24, 142, 20).build();
+            }).bounds(this.left + 16 + column * (columnWidth + columnGap),
+                    this.top + 56 + row * 24, columnWidth, 20).build();
             this.categoryButtons.add(button);
             addRenderableWidget(button);
         }
+        int buttonWidth = Math.min(84, Math.max(54, this.panelWidth / 4));
+        int saveX = this.left + this.panelWidth - 16 - buttonWidth;
+        int buttonsY = this.top + this.panelHeight - 30;
         addRenderableWidget(Button.builder(Component.translatable("screen.electroradar.card.save"),
-                button -> saveAndClose()).bounds(this.left + PANEL_WIDTH - 96, this.top + this.panelHeight - 30, 80, 20).build());
+                button -> saveAndClose()).bounds(saveX, buttonsY, buttonWidth, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("screen.electroradar.card.cancel"),
+                button -> cancelAndClose()).bounds(saveX - gap - buttonWidth, buttonsY, buttonWidth, 20).build());
         refreshLabels();
     }
 
@@ -110,11 +122,11 @@ public final class CategoryCardScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(this.left - 2, this.top - 2, this.left + PANEL_WIDTH + 2,
+        graphics.fill(this.left - 2, this.top - 2, this.left + this.panelWidth + 2,
                 this.top + this.panelHeight + 2, 0xFF2B3038);
-        graphics.fill(this.left, this.top, this.left + PANEL_WIDTH, this.top + this.panelHeight, 0xFF3B414C);
-        graphics.drawCenteredString(this.font, this.title, this.left + PANEL_WIDTH / 2, this.top + 8, 0xFFFFFFFF);
-        List<FormattedCharSequence> hint = this.font.split(Component.translatable(modeHintKey()), PANEL_WIDTH - 32);
+        graphics.fill(this.left, this.top, this.left + this.panelWidth, this.top + this.panelHeight, 0xFF3B414C);
+        graphics.drawCenteredString(this.font, this.title, this.left + this.panelWidth / 2, this.top + 8, 0xFFFFFFFF);
+        List<FormattedCharSequence> hint = this.font.split(Component.translatable(modeHintKey()), this.panelWidth - 32);
         int hintY = this.top + this.panelHeight - 58;
         for (int i = 0; i < Math.min(2, hint.size()); i++) {
             graphics.drawString(this.font, hint.get(i), this.left + 16, hintY + i * 10, 0xFFC8CDD6, false);
@@ -137,16 +149,20 @@ public final class CategoryCardScreen extends Screen {
         if (this.minecraft != null) this.minecraft.setScreen(null);
     }
 
+    private void cancelAndClose() {
+        if (this.minecraft != null) this.minecraft.setScreen(null);
+    }
+
     @Override
     public void onClose() {
-        saveState();
-        super.onClose();
+        // Escape/закрытие экрана отменяет правки: сохранение выполняется только кнопкой Save.
+        if (this.minecraft != null) this.minecraft.setScreen(null);
     }
 
     private void saveState() {
         if (this.stateSaved) return;
         this.stateSaved = true;
         PacketDistributor.sendToServer(new CardSavePayload(this.snapshot.hand(), this.snapshot.kind(),
-                this.mask, this.whitelist, List.of(), List.of()));
+                this.mask, this.whitelist, this.snapshot.fingerprint(), List.of(), List.of()));
     }
 }

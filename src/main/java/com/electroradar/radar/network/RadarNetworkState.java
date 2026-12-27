@@ -56,7 +56,7 @@ final class RadarNetworkState {
         final Map<TargetRef, LiveResult> ownStructures = new HashMap<>();
         NetworkPolicy policy;
         NetworkKind kind;
-        /** Resolved policy of the single Logic Dock bound to this network; NONE when absent. */
+        /** Сохранённая политика единственного Logic Dock сети; NONE, если дока нет. */
         LogicDockPolicy dockPolicy = LogicDockPolicy.NONE;
         EndpointKey dockEndpoint;
 

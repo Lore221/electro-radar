@@ -81,4 +81,22 @@ class RadarFilterCardItemTest {
         assertTrue(inventory.extract(LogicDockCardInventory.TARGETING_SLOT).isEmpty());
         assertTrue(inventory.extract(99).isEmpty());
     }
+
+    @Test
+    void categoryBitsAndCardSlotsHaveStableExplicitValues() {
+        assertEquals(1, TargetCategoryMask.bit(TargetCategory.PROJECTILE));
+        assertEquals(2, TargetCategoryMask.bit(TargetCategory.SHELL));
+        assertEquals(4, TargetCategoryMask.bit(TargetCategory.PLAYER));
+        assertEquals(8, TargetCategoryMask.bit(TargetCategory.HOSTILE_MOB));
+        assertEquals(16, TargetCategoryMask.bit(TargetCategory.PASSIVE_MOB));
+        assertEquals(32, TargetCategoryMask.bit(TargetCategory.MOVING_STRUCTURE));
+        assertEquals(64, TargetCategoryMask.bit(TargetCategory.OTHER));
+        assertEquals(LogicDockCardInventory.TARGETING_SLOT,
+                LogicDockCardInventory.slot(RadarFilterCardItem.Kind.TARGETING));
+        assertEquals(LogicDockCardInventory.DISPLAY_SLOT,
+                LogicDockCardInventory.slot(RadarFilterCardItem.Kind.DISPLAY));
+        assertEquals(LogicDockCardInventory.ALLOWLIST_SLOT,
+                LogicDockCardInventory.slot(RadarFilterCardItem.Kind.ALLOWLIST));
+    }
+
 }

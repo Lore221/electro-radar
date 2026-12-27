@@ -162,7 +162,7 @@ public final class ConsumerConnection implements AutoCloseable {
         return manager.sourcesForTarget(endpoint, networkId, current, target);
     }
 
-    /** Resolved Logic Dock policy of this network; {@link LogicDockPolicy#NONE} when no dock is active. */
+    /** Действующая политика Logic Dock этой сети; {@link LogicDockPolicy#NONE}, если дока нет. */
     public LogicDockPolicy logicDockPolicy() {
         checkServerThread();
         RegistrationToken current = currentToken();
@@ -170,7 +170,7 @@ public final class ConsumerConnection implements AutoCloseable {
         return manager.logicDockPolicy(endpoint, networkId, current);
     }
 
-    /** Whether the current Display Card policy makes this target visible to the consumer. */
+    /** Делает ли текущая политика Display Card цель видимой этому потребителю. */
     public boolean isTargetVisible(TargetRef target) {
         Objects.requireNonNull(target, "target");
         checkServerThread();

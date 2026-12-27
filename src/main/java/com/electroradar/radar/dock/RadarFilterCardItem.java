@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -25,7 +26,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Filter card item configured in hand and inserted into the matching Logic Dock slot. */
+/** Предмет карты фильтрации, настраиваемый в руке и вставляемый в соответствующий слот Logic Dock. */
 public final class RadarFilterCardItem extends Item {
     public enum Kind {
         TARGETING,
@@ -79,6 +80,11 @@ public final class RadarFilterCardItem extends Item {
         return selected;
     }
 
+    public static int configFingerprint(ItemStack stack, Kind kind) {
+        return Objects.hash(kind, filterMask(stack, kind), whitelistMode(stack, kind),
+                playerNames(stack), structureNames(stack));
+    }
+
     public static int effectiveDisplayMask(ItemStack stack) {
         return effectiveMask(stack, Kind.DISPLAY);
     }
@@ -107,8 +113,14 @@ public final class RadarFilterCardItem extends Item {
 
     public static void writeAllowlistConfig(ItemStack stack, boolean whitelist,
                                             List<String> players, List<String> structures) {
-        ListTag playerTags = nameList(sanitizeNames(players));
-        ListTag structureTags = nameList(sanitizeNames(structures));
+        List<String> sanitizedPlayers = sanitizeNames(players);
+        List<String> sanitizedStructures = sanitizeNames(structures);
+        int remaining = Math.max(0, MAX_NAMES - sanitizedPlayers.size());
+        if (sanitizedStructures.size() > remaining) {
+            sanitizedStructures = List.copyOf(sanitizedStructures.subList(0, remaining));
+        }
+        ListTag playerTags = nameList(sanitizedPlayers);
+        ListTag structureTags = nameList(sanitizedStructures);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
             tag.putBoolean(WHITELIST_TAG, whitelist);
             tag.put(PLAYERS_TAG, playerTags);
@@ -160,6 +172,7 @@ public final class RadarFilterCardItem extends Item {
                     this.kind,
                     filterMask(stack, this.kind),
                     whitelistMode(stack, this.kind),
+                    configFingerprint(stack, this.kind),
                     playerNames(stack),
                     structureNames(stack),
                     onlinePlayers));

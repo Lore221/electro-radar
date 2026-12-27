@@ -15,7 +15,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/** Block item for the Logic Dock; a pre-bound item refuses placement into an occupied network. */
+/** Предмет Logic Dock; заранее привязанный предмет не даёт поставить второй док в занятую сеть. */
 public final class LogicDockItem extends NetworkBoundBlockItem {
     public LogicDockItem(Block block, Properties properties) {
         super(block, properties, "message.electroradar.logic_dock.bound");

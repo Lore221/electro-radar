@@ -2,6 +2,7 @@ package com.electroradar.radar.network;
 
 import com.electroradar.config.RadarServerConfig;
 import com.electroradar.radar.RadarDiagnostics;
+import com.electroradar.radar.dock.LogicDockBindings;
 import com.electroradar.radar.dock.LogicDockPolicy;
 import com.electroradar.radar.network.RadarNetworkState.AccessibleRadar;
 import com.electroradar.radar.network.RadarNetworkState.NetworkRuntime;
@@ -144,6 +145,7 @@ public final class RadarNetworkManager {
         removePreviousRegistration(endpoint, changed);
         NetworkRuntime network = networks.computeIfAbsent(networkId, NetworkRuntime::new);
         network.policy = policy;
+        network.dockPolicy = LogicDockBindings.forServer(server).policy(networkId);
         network.bindKind(source.networkKind());
         RegistrationToken token = RegistrationToken.create();
         long participatesFromSlot = network.windowStarted() ? network.slotSerial + 1 : 0;
@@ -200,6 +202,7 @@ public final class RadarNetworkManager {
         addNetworkEndpoint(networkId, endpoint);
         network.dockPolicy = policy;
         network.dockEndpoint = endpoint;
+        LogicDockBindings.forServer(server).updatePolicy(networkId, policy);
         changed.add(networkId);
         markChanged(changed);
         RadarDiagnostics.log("logic_dock_registered", networkId, endpoint, null, serverTick,
@@ -220,6 +223,7 @@ public final class RadarNetworkManager {
             network.dockPolicy = policy;
             markChanged(Set.of(networkId));
         }
+        LogicDockBindings.forServer(server).updatePolicy(networkId, policy);
         return true;
     }
 
@@ -229,7 +233,8 @@ public final class RadarNetworkManager {
         Registration registration = queryRegistration(consumer, networkId, token, "logic_dock_policy");
         if (registration == null) return LogicDockPolicy.NONE;
         NetworkRuntime network = networks.get(networkId);
-        return network == null ? LogicDockPolicy.NONE : network.dockPolicy;
+        if (network == null) return LogicDockBindings.forServer(server).policy(networkId);
+        return network.dockPolicy;
     }
 
     public boolean isCurrentRegistration(EndpointKey endpoint, NetworkId networkId, RegistrationToken token) {
@@ -1031,7 +1036,7 @@ public final class RadarNetworkManager {
         }
         if (network != null && registration.role == EndpointRole.DOCK) {
             if (endpoint.equals(network.dockEndpoint)) network.dockEndpoint = null;
-            network.dockPolicy = LogicDockPolicy.NONE;
+            network.dockPolicy = LogicDockBindings.forServer(server).policy(registration.networkId);
         }
         // Потребители тоже меняют доступность, поэтому сеть получает новую версию в любом случае.
         changedNetworks.add(registration.networkId);

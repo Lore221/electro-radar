@@ -8,12 +8,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 
-/** Client-to-server save of the configuration shown in a filter card screen. */
+/** Клиентский пакет сохранения настроек карты фильтрации. */
 public record CardSavePayload(
         InteractionHand hand,
         RadarFilterCardItem.Kind kind,
         int mask,
         boolean whitelist,
+        int fingerprint,
         List<String> players,
         List<String> structures
 ) implements CustomPacketPayload {
@@ -37,6 +38,7 @@ public record CardSavePayload(
         buffer.writeEnum(payload.kind);
         buffer.writeVarInt(payload.mask);
         buffer.writeBoolean(payload.whitelist);
+        buffer.writeInt(payload.fingerprint);
         CardOpenPayload.writeStrings(buffer, payload.players);
         CardOpenPayload.writeStrings(buffer, payload.structures);
     }
@@ -47,6 +49,7 @@ public record CardSavePayload(
                 buffer.readEnum(RadarFilterCardItem.Kind.class),
                 buffer.readVarInt(),
                 buffer.readBoolean(),
+                buffer.readInt(),
                 CardOpenPayload.readStrings(buffer),
                 CardOpenPayload.readStrings(buffer));
     }

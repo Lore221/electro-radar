@@ -28,7 +28,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Logic Dock: three card slots that define the radar-network target policy. */
+/** Logic Dock: три слота карт, задающие политику целей радарной сети. */
 public final class LogicDockBlock extends BaseEntityBlock implements IWrenchable {
     public static final MapCodec<LogicDockBlock> CODEC = simpleCodec(LogicDockBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -99,14 +99,17 @@ public final class LogicDockBlock extends BaseEntityBlock implements IWrenchable
                                                Player player, BlockHitResult hitResult) {
         if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if (level.getBlockEntity(pos) instanceof LogicDockBlockEntity dock) {
-            if (!level.isClientSide) dock.extractCard(player, slotFromHit(state, hitResult));
+            if (!level.isClientSide) {
+                int slot = slotFromHit(state, hitResult);
+                if (slot >= 0) dock.extractCard(player, slot);
+            }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         return InteractionResult.PASS;
     }
 
     private static int slotFromHit(BlockState state, BlockHitResult hit) {
-        if (hit.getDirection() != state.getValue(FACING)) return -1;
+        if (hit.getDirection() != state.getValue(FACING)) return -1; // клик не по лицевой стороне — слот не меняется
         Direction right = state.getValue(FACING).getClockWise();
         double offsetX = hit.getLocation().x - (hit.getBlockPos().getX() + 0.5D);
         double offsetZ = hit.getLocation().z - (hit.getBlockPos().getZ() + 0.5D);

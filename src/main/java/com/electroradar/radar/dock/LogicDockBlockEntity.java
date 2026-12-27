@@ -23,11 +23,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Logic Dock block entity: card inventory, exclusive network binding and policy registration. */
+/** Блок-сущность Logic Dock: слоты карт, эксклюзивная привязка к сети и регистрация политики. */
 public final class LogicDockBlockEntity extends SmartBlockEntity
         implements NetworkLinkTarget, IHaveGoggleInformation {
+    public enum Status {
+        DISCONNECTED,
+        CONNECTED,
+        ERROR
+    }
+
     private static final String NETWORK_ID_TAG = "electroradar_network_id";
     private static final String CARD_PRESENCE_TAG = "electroradar_card_presence";
+    private static final String STATUS_TAG = "electroradar_dock_status";
+    private static final int REGISTRATION_RETRY_TICKS = 100;
 
     private final LogicDockCardInventory cards = new LogicDockCardInventory();
     private NetworkId networkId;
@@ -35,7 +43,10 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
     private RegistrationToken dockToken;
     private NetworkId registeredNetwork;
     private int clientCardMask;
+    private Status status = Status.DISCONNECTED;
     private boolean ownershipChecked;
+    private long nextRegistrationAttemptTick = Long.MIN_VALUE;
+    private String lastRegistrationFailure;
 
     public LogicDockBlockEntity(BlockPos pos, BlockState state) {
         super(LogicDockContent.LOGIC_DOCK_ENTITY.get(), pos, state);
@@ -55,34 +66,49 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         LogicDockBindings bindings = LogicDockBindings.forServer(world.getServer());
         if (!this.ownershipChecked) {
             this.ownershipChecked = true;
-            if (this.networkId != null && !bindings.claim(this.networkId, self)) {
-                this.networkId = null;
-                setChanged();
-                sendData();
+            if (this.networkId != null) {
+                if (!bindings.claim(this.networkId, self, this.cards.policy())) {
+                    this.networkId = null;
+                    setChanged();
+                } else {
+                    bindings.updatePolicy(this.networkId, this.cards.policy());
+                }
             }
         }
         if (this.networkId == null) {
             unregisterDock(world);
+            setStatus(Status.DISCONNECTED);
             return;
         }
         RadarNetworkManager manager = RadarNetworkManager.forServer(world.getServer());
         if (this.dockToken != null && this.dockEndpoint != null && this.networkId.equals(this.registeredNetwork)
                 && manager.isCurrentRegistration(this.dockEndpoint, this.registeredNetwork, this.dockToken)) {
+            setStatus(Status.CONNECTED);
             return;
         }
+        if (world.getGameTime() < this.nextRegistrationAttemptTick) return;
         unregisterDock(world);
-        EndpointKey endpoint = new EndpointKey.Static(world.dimension(), worldPosition);
+        EndpointKey endpoint = new EndpointKey.Static(world.dimension(), this.worldPosition);
         try {
             RegistrationToken token = manager.registerDock(endpoint, this.networkId, this.cards.policy());
             this.dockEndpoint = endpoint;
             this.registeredNetwork = this.networkId;
             this.dockToken = token;
+            this.nextRegistrationAttemptTick = Long.MIN_VALUE;
+            this.lastRegistrationFailure = null;
+            setStatus(Status.CONNECTED);
         } catch (RuntimeException exception) {
             this.dockEndpoint = null;
             this.registeredNetwork = null;
             this.dockToken = null;
-            RadarDiagnostics.logException("logic_dock_registration_failed", this.networkId, endpoint,
-                    null, world.getGameTime(), null, exception);
+            this.nextRegistrationAttemptTick = world.getGameTime() + REGISTRATION_RETRY_TICKS;
+            setStatus(Status.ERROR);
+            String failure = exception.getClass().getName() + ": " + exception.getMessage();
+            if (!Objects.equals(this.lastRegistrationFailure, failure)) {
+                this.lastRegistrationFailure = failure;
+                RadarDiagnostics.logException("logic_dock_registration_failed", this.networkId, endpoint,
+                        null, world.getGameTime(), "retryTicks=" + REGISTRATION_RETRY_TICKS, exception);
+            }
         }
     }
 
@@ -97,8 +123,18 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         try {
             RadarNetworkManager.forServer(world.getServer()).unregister(endpoint, network, token);
         } catch (RuntimeException ignored) {
-            // Manager is already closed during server shutdown.
+            // Менеджер уже остановлен при выключении сервера.
         }
+    }
+
+    private void setStatus(Status next) {
+        if (this.status == next) return;
+        this.status = next;
+        if (this.level instanceof ServerLevel) sendData();
+    }
+
+    public Status status() {
+        return this.status;
     }
 
     public boolean insertCard(RadarFilterCardItem.Kind kind, ItemStack held, Player player) {
@@ -115,20 +151,29 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
     }
 
     public boolean hasCard(int slot) {
-        if (level != null && level.isClientSide) return (this.clientCardMask & (1 << slot)) != 0;
+        if (this.level != null && this.level.isClientSide) return (this.clientCardMask & (1 << slot)) != 0;
         return this.cards.hasCard(slot);
     }
 
     private void cardsChanged() {
         setChanged();
-        if (level instanceof ServerLevel world) {
+        if (this.level instanceof ServerLevel world) {
+            if (this.networkId != null) {
+                LogicDockBindings.forServer(world.getServer()).updatePolicy(this.networkId, this.cards.policy());
+            }
             if (this.dockToken != null && this.dockEndpoint != null && this.registeredNetwork != null
                     && this.registeredNetwork.equals(this.networkId)) {
                 try {
                     RadarNetworkManager.forServer(world.getServer()).updateDockPolicy(
                             this.dockEndpoint, this.registeredNetwork, this.dockToken, this.cards.policy());
-                } catch (RuntimeException ignored) {
-                    // Registration will be refreshed on the next tick.
+                } catch (RuntimeException exception) {
+                    setStatus(Status.ERROR);
+                    String failure = exception.getClass().getName() + ": " + exception.getMessage();
+                    if (!Objects.equals(this.lastRegistrationFailure, failure)) {
+                        this.lastRegistrationFailure = failure;
+                        RadarDiagnostics.logException("logic_dock_policy_update_failed", this.networkId,
+                                this.dockEndpoint, null, world.getGameTime(), null, exception);
+                    }
                 }
             } else {
                 ensureBound(world);
@@ -147,9 +192,9 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         }
     }
 
-    /** Called from the block's onRemove when the block is replaced, never on a chunk unload. */
+    /** Вызывается из onRemove блока при замене блока, но не при выгрузке чанка. */
     public void onBlockRemoved() {
-        if (!(level instanceof ServerLevel world)) return;
+        if (!(this.level instanceof ServerLevel world)) return;
         GlobalPos self = GlobalPos.of(world.dimension(), this.worldPosition);
         if (this.networkId != null) {
             LogicDockBindings.forServer(world.getServer()).release(this.networkId, self);
@@ -158,6 +203,9 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         dropCards(world);
         this.networkId = null;
         this.ownershipChecked = false;
+        this.nextRegistrationAttemptTick = Long.MIN_VALUE;
+        this.lastRegistrationFailure = null;
+        this.status = Status.DISCONNECTED;
     }
 
     @Override
@@ -168,7 +216,7 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
     @Override
     public boolean reconfigureNetwork(NetworkId replacement) {
         if (Objects.equals(this.networkId, replacement)) return true;
-        if (!(level instanceof ServerLevel world)) {
+        if (!(this.level instanceof ServerLevel world)) {
             this.networkId = replacement;
             this.ownershipChecked = false;
             setChanged();
@@ -176,11 +224,13 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         }
         GlobalPos self = GlobalPos.of(world.dimension(), this.worldPosition);
         LogicDockBindings bindings = LogicDockBindings.forServer(world.getServer());
-        if (replacement != null && !bindings.claim(replacement, self)) return false;
+        if (replacement != null && !bindings.claim(replacement, self, this.cards.policy())) return false;
         if (this.networkId != null) bindings.release(this.networkId, self);
         unregisterDock(world);
         this.networkId = replacement;
         this.ownershipChecked = true;
+        this.nextRegistrationAttemptTick = Long.MIN_VALUE;
+        this.lastRegistrationFailure = null;
         setChanged();
         ensureBound(world);
         sendData();
@@ -194,7 +244,7 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
 
     @Override
     public void invalidate() {
-        if (level instanceof ServerLevel world) unregisterDock(world);
+        if (this.level instanceof ServerLevel world) unregisterDock(world);
         super.invalidate();
     }
 
@@ -203,6 +253,7 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         super.write(tag, registries, clientPacket);
         if (this.networkId != null) tag.putUUID(NETWORK_ID_TAG, this.networkId.value());
         tag.putInt(CARD_PRESENCE_TAG, this.cards.presenceMask());
+        tag.putString(STATUS_TAG, this.status.name());
         if (!clientPacket) this.cards.write(tag, registries);
     }
 
@@ -212,6 +263,11 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
         this.networkId = tag.hasUUID(NETWORK_ID_TAG) ? new NetworkId(tag.getUUID(NETWORK_ID_TAG)) : null;
         this.ownershipChecked = false;
         this.clientCardMask = tag.getInt(CARD_PRESENCE_TAG);
+        try {
+            this.status = tag.contains(STATUS_TAG) ? Status.valueOf(tag.getString(STATUS_TAG)) : Status.DISCONNECTED;
+        } catch (IllegalArgumentException ignored) {
+            this.status = Status.DISCONNECTED;
+        }
         if (!clientPacket) this.cards.read(tag, registries);
     }
 
@@ -229,11 +285,14 @@ public final class LogicDockBlockEntity extends SmartBlockEntity
                             .withStyle(present ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY))
                     .withStyle(ChatFormatting.GRAY)));
         }
-        boolean connected = this.networkId != null;
-        tooltip.add(Component.literal("    ").append(Component.translatable(connected
-                ? "goggles.electroradar.logic_dock.connected"
-                : "goggles.electroradar.logic_dock.disconnected")
-                .withStyle(connected ? ChatFormatting.GREEN : ChatFormatting.GOLD)));
+        switch (this.status) {
+            case CONNECTED -> tooltip.add(Component.literal("    ").append(Component.translatable(
+                    "goggles.electroradar.logic_dock.connected").withStyle(ChatFormatting.GREEN)));
+            case ERROR -> tooltip.add(Component.literal("    ").append(Component.translatable(
+                    "goggles.electroradar.logic_dock.error").withStyle(ChatFormatting.RED)));
+            case DISCONNECTED -> tooltip.add(Component.literal("    ").append(Component.translatable(
+                    "goggles.electroradar.logic_dock.disconnected").withStyle(ChatFormatting.GOLD)));
+        }
         return true;
     }
 }

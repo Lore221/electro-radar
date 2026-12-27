@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electroradar.radar.network.TargetCategory;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class LogicDockPolicyTest {
@@ -45,11 +46,29 @@ class LogicDockPolicyTest {
         LogicDockPolicy policy = new LogicDockPolicy(players, 0, true, Set.of(), Set.of());
         assertTrue(policy.displayAllows(PLAYER));
         assertFalse(policy.displayAllows(HOSTILE));
-        assertTrue(policy.displayAllows(Set.of()));
+        assertFalse(policy.displayAllows(Set.of()), "anonymous marks without categories stay hidden");
 
         LogicDockPolicy empty = new LogicDockPolicy(0, 0, true, Set.of(), Set.of());
         assertFalse(empty.displayAllows(PLAYER));
         assertFalse(empty.displayAllows(HOSTILE));
+    }
+
+    @Test
+    void anonymousMarksAreNeverAutoTargetedEvenIfNameMatchesBlacklist() {
+        LogicDockPolicy policy = new LogicDockPolicy(TargetCategoryMask.DISPLAY_MASK,
+                0, false, Set.of("Bob"), Set.of("Ship"));
+        assertFalse(policy.autoTargetAllowed(Set.of(), "bob", false, null));
+        assertFalse(policy.autoTargetAllowed(Set.of(), "ship", true, new UUID(0, 5)));
+    }
+
+    @Test
+    void allowlistStructureUuidMatchesIndependentOfDisplayedName() {
+        UUID shipId = new UUID(0, 42);
+        LogicDockPolicy policy = new LogicDockPolicy(TargetCategoryMask.DISPLAY_MASK,
+                TargetCategoryMask.TARGETING_MASK, true, Set.of(), Set.of(), Set.of(shipId));
+        assertFalse(policy.autoTargetAllowed(Set.of(TargetCategory.MOVING_STRUCTURE), "Renamed", true, shipId));
+        assertTrue(policy.autoTargetAllowed(Set.of(TargetCategory.MOVING_STRUCTURE), "Renamed", true,
+                new UUID(0, 43)));
     }
 
     @Test

@@ -8,7 +8,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-/** Card configuration packets: server-bound saves and dummy client-bound handlers on a server. */
+/** Пакеты настройки карт: сохранение от клиента и пустой клиентский обработчик на сервере. */
 public final class LogicDockPayloads {
     public static final String PROTOCOL_VERSION = "1";
 
@@ -28,6 +28,7 @@ public final class LogicDockPayloads {
         context.enqueueWork(() -> {
             ItemStack stack = player.getItemInHand(payload.hand());
             if (!(stack.getItem() instanceof RadarFilterCardItem card) || card.kind() != payload.kind()) return;
+            if (RadarFilterCardItem.configFingerprint(stack, card.kind()) != payload.fingerprint()) return;
             if (card.kind() == RadarFilterCardItem.Kind.ALLOWLIST) {
                 RadarFilterCardItem.writeAllowlistConfig(stack, payload.whitelist(),
                         payload.players(), payload.structures());

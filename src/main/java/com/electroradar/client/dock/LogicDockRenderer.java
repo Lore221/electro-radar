@@ -18,7 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ModelEvent;
 
-/** Renders the three card models inside a Logic Dock according to the synced card mask. */
+/** Рисует три модели карт внутри Logic Dock по синхронизированной маске присутствия. */
 public final class LogicDockRenderer implements BlockEntityRenderer<LogicDockBlockEntity> {
     private static final ResourceLocation TARGETING_LOCATION = cardLocation("targeting_card");
     private static final ResourceLocation DISPLAY_LOCATION = cardLocation("display_card");
